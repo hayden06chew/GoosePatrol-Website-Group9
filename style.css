@@ -1,12 +1,19 @@
+
+/* Extended from the original MAP JHAK website
+   for GooseGo! Assessment 2 */
+
 body {
     font-family: Verdana, Geneva, Tahoma, sans-serif;
-    width: 60%;
-    margin:auto;
+    width: 85%;
+    max-width: 1100px;
+    margin: 30px auto;
     background-color: #3d4245;
-    color:#bccdd6;
+    color: #bccdd6;
+    font-size: 16px;
+    line-height: 1.7;
 }
 
-/* link styles */
+/* Link styles */
 
 a {
     text-decoration: none;
@@ -15,45 +22,135 @@ a {
 }
 
 a:link {
-    color: #7191d6;
-}
-
-a:hover {
-    color: #b0c4ef;
-    text-shadow: 0px 0px 3px #b0c4ef;
-}
-
-a:active {
-    color: #3767cf;
+    color: #a1bdf5;
 }
 
 a:visited {
-    color: #9e6dbd;
+    color: #c5a0e0;
 }
 
-/* title styles */
+a:hover {
+    color: #d5e2ff;
+    text-decoration: underline;
+}
+
+a:active {
+    color: #7191d6;
+}
+
+a:focus-visible {
+    outline: 2px solid #d5e2ff;
+    outline-offset: 4px;
+}
+
+/* Heading styles */
 
 h1, h2 {
-    color:#e2eff6;
+    color: #e2eff6;
     font-family: "Sour Gummy", sans-serif;
     text-shadow: 0px 0px 5px #677caa;
 }
 
-p {
-    border: 1px solid #616668;
-    background-color: #4b5052;
-    border-radius: 0.2rem;
-    padding: 1rem;
+h1 {
+    font-size: 42px;
+    text-align: center;
+    margin-bottom: 35px;
 }
 
-.logo-image {
-    padding: 1rem;
+h2 {
+    font-size: 28px;
+    margin-top: 35px;
+    margin-bottom: 15px;
+}
+
+h3 {
+    font-size: 19px;
+    color: #e2eff6;
+    margin-top: 25px;
+    margin-bottom: 10px;
+}
+
+/* Content panels */
+
+p, ul {
+    border: 1px solid #616668;
+    background-color: #4b5052;
+    border-radius: 8px;
+    padding: 18px;
 }
 
 ul {
-    border: 1px solid #616668;
-    background-color: #4b5052;
-    border-radius: 0.2rem;
-    padding: 1rem;
-    padding-left: 2rem;
+    padding-left: 40px;
+}
+
+li {
+    margin-bottom: 8px;
+}
+
+/* Original team logo */
+
+.logo-image {
+    display: block;
+    width: 300px;
+    max-width: 100%;
+    height: auto;
+    margin: 20px auto;
+}
+
+img {
+    max-width: 100%;
+    height: auto;
+}
+
+/* Section dividers */
+
+hr {
+    border: none;
+    border-top: 2px solid #71818c;
+    margin: 40px 0;
+}
+
+/* Footer */
+
+footer {
+    text-align: center;
+    font-size: 13px;
+    margin-top: 30px;
+}
+
+/* Mobile layout */
+
+@media screen and (max-width: 600px) {
+    body {
+        width: 92%;
+        font-size: 14px;
+    }
+
+    h1 {
+        font-size: 32px;
+    }
+
+    h2 {
+        font-size: 24px;
+    }
+
+    h3 {
+        font-size: 17px;
+    }
+}
+
+/* Assessment 2 Gantt charts */
+.gantt-chart {
+    display: block;
+    width: 100%;
+    height: auto;
+    background-color: white;
+    border: 1px solid #71818c;
+    border-radius: 6px;
+    margin: 15px auto 30px;
+}
+
+.gantt-chart:hover {
+    border-color: #a1bdf5;
+    cursor: zoom-in;
 }
