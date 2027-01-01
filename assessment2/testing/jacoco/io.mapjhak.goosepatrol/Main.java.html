@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Main.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">core</a> &gt; <a href="index.source.html" class="el_package">io.mapjhak.goosepatrol</a> &gt; <span class="el_source">Main.java</span></div><h1>Main.java</h1><pre class="source lang-java linenums">package io.mapjhak.goosepatrol;
+
+import com.badlogic.gdx.Game;
+import com.badlogic.gdx.Screen;
+import com.badlogic.gdx.utils.Array;
+import com.badlogic.gdx.utils.Disposable;
+
+import io.mapjhak.goosepatrol.managers.GameManager;
+import io.mapjhak.goosepatrol.screens.ScreenAdapter;
+import io.mapjhak.goosepatrol.screens.TitleScreen;
+
+/**
+ * Application entry point shared by all supported platforms.
+ *
+ * Assessment 2 extension. Coordinates screen transitions, gameplay session
+ * preservation and shared resource disposal.
+ *
+ * Supports FR_PAUSE_STATE and QR_MAINTAINABILITY.
+ */
+<span class="nc" id="L20">public class Main extends Game {</span>
+
+<span class="fc" id="L22">    private static final Array&lt;Disposable&gt; sharedAssets = new Array&lt;&gt;();</span>
+
+    /**
+     * Assessment 2 extension. Registers shared audio and graphical resources so
+     * they remain available across screen transitions and are disposed of when
+     * the application closes.
+     *
+     * @param asset Shared disposable resource.
+     * @param &lt;T&gt; Resource type.
+     * @return The registered resource.
+     */
+    public static &lt;T extends Disposable&gt; T keepUntilExit(T asset) {
+<span class="fc" id="L34">        sharedAssets.add(asset);</span>
+<span class="fc" id="L35">        return asset;</span>
+    }
+
+    @Override
+    public void create() {
+<span class="nc" id="L40">        setScreen(new TitleScreen(this));</span>
+<span class="nc" id="L41">    }</span>
+
+    /**
+     * Assessment 2 extension. Disposes of the previous screen while preserving
+     * its GameManager when the next screen shares the same gameplay session.
+     *
+     * This prevents the active game from being discarded when entering or
+     * leaving the settings screen during a paused run.
+     *
+     * @param next Screen to display.
+     */
+    @Override
+    public void setScreen(Screen next) {
+<span class="nc" id="L54">        Screen previous = getScreen();</span>
+<span class="nc bnc" id="L55" title="All 2 branches missed.">        if (previous == next) {</span>
+<span class="nc" id="L56">            return;</span>
+        }
+<span class="nc" id="L58">        super.setScreen(next);</span>
+<span class="nc bnc" id="L59" title="All 2 branches missed.">        if (previous != null) {</span>
+<span class="nc" id="L60">            previous.dispose();</span>
+            // Keep the paused run when opening or closing Settings.
+<span class="nc bnc" id="L62" title="All 2 branches missed.">            GameManager run = previous instanceof ScreenAdapter old ? old.getGameManager() : null;</span>
+<span class="nc bnc" id="L63" title="All 6 branches missed.">            if (run != null &amp;&amp; (!(next instanceof ScreenAdapter current) || current.getGameManager() != run)) {</span>
+<span class="nc" id="L64">                run.dispose();</span>
+            }
+        }
+<span class="nc" id="L67">    }</span>
+
+    /**
+     * Releases the active gameplay session, current screen and registered
+     * shared resources when the application closes.
+     */
+    @Override
+    public void dispose() {
+<span class="nc" id="L75">        super.dispose();</span>
+<span class="nc bnc" id="L76" title="All 4 branches missed.">        if (getScreen() instanceof ScreenAdapter current &amp;&amp; current.getGameManager() != null) {</span>
+<span class="nc" id="L77">            current.getGameManager().dispose();</span>
+        }
+<span class="nc bnc" id="L79" title="All 2 branches missed.">        if (getScreen() != null) {</span>
+<span class="nc" id="L80">            getScreen().dispose();</span>
+        }
+<span class="nc bnc" id="L82" title="All 2 branches missed.">        for (Disposable asset : sharedAssets) {</span>
+<span class="nc" id="L83">            asset.dispose();</span>
+<span class="nc" id="L84">        }</span>
+<span class="nc" id="L85">        sharedAssets.clear();</span>
+<span class="nc" id="L86">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

@@ -1,0 +1,309 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>HiddenEventManager.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">core</a> &gt; <a href="index.source.html" class="el_package">io.mapjhak.goosepatrol.managers</a> &gt; <span class="el_source">HiddenEventManager.java</span></div><h1>HiddenEventManager.java</h1><pre class="source lang-java linenums">package io.mapjhak.goosepatrol.managers;
+
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.utils.Array;
+
+import io.mapjhak.goosepatrol.components.GameMap;
+import io.mapjhak.goosepatrol.components.HiddenEvent;
+import io.mapjhak.goosepatrol.entities.Projectile;
+import io.mapjhak.goosepatrol.entities.Student;
+
+/**
+ * HiddenEventManager controls when hidden events
+ * ({@link io.mapjhak.goosepatrol.components.HiddenEvent}) get triggered and
+ * keeps track of how many are triggers, which ones are left to be triggered
+ */
+public class HiddenEventManager {
+
+    /**
+     * How long messages apear
+     */
+    private static final float MESSAGE_DURATION = 4.0f;
+
+    private Array&lt;HiddenEvent&gt; events;
+    // Assessment 2 extension: final boss encounter.
+    private HiddenEvent finalBoss;
+    private int triggeredCount;
+    private int score;
+
+<span class="fc" id="L31">    private String message = &quot;&quot;;</span>
+<span class="fc" id="L32">    private float messageTimer = 0.0f;</span>
+
+<span class="fc" id="L34">    public HiddenEventManager() {</span>
+<span class="fc" id="L35">        events = new Array&lt;&gt;();</span>
+<span class="fc" id="L36">        triggeredCount = 0;</span>
+<span class="fc" id="L37">        score = 0;</span>
+<span class="fc" id="L38">    }</span>
+
+    /**
+     * Adds event to manager
+     *
+     * @param event to add
+     */
+    public void addEvent(HiddenEvent event) {
+<span class="fc" id="L46">        events.add(event);</span>
+<span class="fc" id="L47">    }</span>
+
+    /**
+     * Assessment 2 extension. Registers the final boss separately from hidden
+     * events.
+     */
+    public void setFinalBoss(HiddenEvent boss) {
+<span class="fc" id="L54">        finalBoss = boss;</span>
+<span class="fc" id="L55">    }</span>
+
+    /**
+     * Assessment 2 extension. Activates the final boss once all regular waves
+     * are cleared.
+     */
+    public void startFinalBoss(Student student, int requiredBread,
+            Vector2 spawn, float remainingGameTime) {
+
+<span class="pc bpc" id="L64" title="1 of 2 branches missed.">        if (finalBoss != null</span>
+<span class="fc bfc" id="L65" title="All 4 branches covered.">                &amp;&amp; !finalBoss.isTriggered()</span>
+                &amp;&amp; spawn != null) {
+
+<span class="fc" id="L68">            finalBoss.triggerEvent(student, requiredBread, spawn);</span>
+<span class="fc" id="L69">            finalBoss.limitBossTime(remainingGameTime);</span>
+<span class="fc" id="L70">            showMessage(finalBoss.getMessage());</span>
+        }
+<span class="fc" id="L72">    }</span>
+
+    public boolean hasFinalBossStarted() {
+<span class="fc bfc" id="L75" title="All 4 branches covered.">        return finalBoss != null &amp;&amp; finalBoss.isTriggered();</span>
+    }
+
+    /**
+     * Returns the remaining health of the final boss.
+     */
+    public int getFinalBossHealth() {
+<span class="fc bfc" id="L82" title="All 2 branches covered.">        return finalBoss != null ? finalBoss.getBossHealth() : 0;</span>
+    }
+
+    /**
+     * Returns whether the final boss is currently active.
+     */
+    public boolean isFinalBossActive() {
+<span class="fc bfc" id="L89" title="All 4 branches covered.">        return finalBoss != null &amp;&amp; finalBoss.isBossActive();</span>
+    }
+
+    /**
+     * Returns the remaining time for the final boss encounter.
+     */
+    public float getFinalBossTimeRemaining() {
+<span class="pc bpc" id="L96" title="1 of 2 branches missed.">        return finalBoss != null</span>
+<span class="nc" id="L97">                ? finalBoss.getBossTimer()</span>
+<span class="fc" id="L98">                : 0f;</span>
+    }
+
+    /**
+     * Assessment 2 extension. Checks whether the final boss encounter has
+     * ended.
+     */
+    public boolean isFinalBossFinished() {
+<span class="fc bfc" id="L106" title="All 2 branches covered.">        return finalBoss != null</span>
+<span class="fc bfc" id="L107" title="All 2 branches covered.">                &amp;&amp; finalBoss.isTriggered()</span>
+<span class="pc bpc" id="L108" title="1 of 2 branches missed.">                &amp;&amp; finalBoss.isFinished();</span>
+    }
+
+    /**
+     * Assessment 2 extension. Checks whether the player successfully defeated
+     * the boss.
+     */
+    public boolean isFinalBossDefeated() {
+<span class="fc bfc" id="L116" title="All 2 branches covered.">        return isFinalBossFinished()</span>
+<span class="fc bfc" id="L117" title="All 2 branches covered.">                &amp;&amp; finalBoss.getBossHealth() &lt;= 0;</span>
+    }
+
+    public Array&lt;HiddenEvent&gt; getHiddenEvents() {
+<span class="nc" id="L121">        return events;</span>
+    }
+
+    /**
+     * Checks if the player can trigger an event, if so updates count. Checks
+     * for ongoing events too
+     *
+     * @param dt time since last frame
+     * @param student
+     * @param projectiles
+     */
+    public void checkEvents(float dt, Student student, Array&lt;Projectile&gt; projectiles, GameMap map,
+            float remainingGameTime) {
+<span class="fc bfc" id="L134" title="All 2 branches covered.">        if (messageTimer &gt; 0.0f) {</span>
+<span class="fc" id="L135">            messageTimer -= dt;</span>
+        }
+
+<span class="fc bfc" id="L138" title="All 2 branches covered.">        for (HiddenEvent event : events) {</span>
+<span class="fc" id="L139">            boolean wasFinished = event.isFinished();</span>
+
+<span class="fc bfc" id="L141" title="All 2 branches covered.">            if (event.canTrigger(student)) {</span>
+<span class="fc" id="L142">                event.triggerEvent(student);</span>
+<span class="fc" id="L143">                triggeredCount++;</span>
+<span class="fc" id="L144">                showMessage(event.getMessage());</span>
+            }
+
+<span class="fc" id="L147">            event.update(dt, student, projectiles, map);</span>
+
+            // add points
+<span class="fc bfc" id="L150" title="All 4 branches covered.">            if (!wasFinished &amp;&amp; event.isFinished()) {</span>
+<span class="fc" id="L151">                score += event.getPoints();</span>
+<span class="fc" id="L152">                showMessage(event.getMessage());</span>
+            }
+<span class="fc" id="L154">        }</span>
+
+        // Assessment 2 extension: update the final boss encounter.
+<span class="pc bpc" id="L157" title="1 of 4 branches missed.">        if (finalBoss != null &amp;&amp; finalBoss.isBossActive()) {</span>
+            // The main clock can run out before the boss clock.
+<span class="fc bfc" id="L159" title="All 2 branches covered.">            if (remainingGameTime &lt;= 0f) {</span>
+<span class="fc" id="L160">                finalBoss.timeOutBoss();</span>
+            } else {
+<span class="fc" id="L162">                finalBoss.update(dt, student, projectiles, map);</span>
+            }
+
+<span class="fc bfc" id="L165" title="All 2 branches covered.">            if (finalBoss.isFinished()) {</span>
+<span class="fc" id="L166">                showMessage(finalBoss.getMessage());</span>
+            }
+        }
+<span class="fc" id="L169">    }</span>
+
+    /**
+     * Draws the glow around secret events for each one
+     *
+     * @param shape the renderer to draw the events
+     */
+    public void drawGlows(ShapeRenderer shape) {
+<span class="nc bnc" id="L177" title="All 2 branches missed.">        for (HiddenEvent event : events) {</span>
+<span class="nc" id="L178">            event.drawGlow(shape);</span>
+<span class="nc" id="L179">        }</span>
+<span class="nc" id="L180">    }</span>
+
+    /**
+     * Displays a message on the screen for the duration of MESSAGE_DURATION.
+     *
+     * @param text the string to show
+     */
+    private void showMessage(String text) {
+<span class="fc" id="L188">        message = text;</span>
+<span class="fc" id="L189">        messageTimer = MESSAGE_DURATION;</span>
+<span class="fc" id="L190">    }</span>
+
+    /**
+     * Draws anything from events that need to be drawn, such as the Boss Goose.
+     *
+     * @param batch to draw into
+     */
+    public void draw(SpriteBatch batch) {
+<span class="nc bnc" id="L198" title="All 2 branches missed.">        for (HiddenEvent event : events) {</span>
+<span class="nc" id="L199">            event.draw(batch);</span>
+<span class="nc" id="L200">        }</span>
+
+        // Assessment 2 extension: render the final boss.
+<span class="nc bnc" id="L203" title="All 2 branches missed.">        if (finalBoss != null) {</span>
+<span class="nc" id="L204">            finalBoss.draw(batch);</span>
+        }
+<span class="nc" id="L206">    }</span>
+
+    // getters
+    public int getTriggeredCount() {
+<span class="fc" id="L210">        return triggeredCount;</span>
+    }
+
+    public int getScore() {
+<span class="fc" id="L214">        return score;</span>
+    }
+
+    /**
+     * Assessment 2 extension: returns successful boss hits.
+     */
+    public int getBossHits() {
+<span class="fc bfc" id="L221" title="All 2 branches covered.">        return finalBoss != null</span>
+<span class="fc" id="L222">                ? finalBoss.getBossHits()</span>
+<span class="fc" id="L223">                : 0;</span>
+    }
+
+    /**
+     * Assessment 2 extension: returns the boss outcome reward or penalty
+     * separately from hidden event points.
+     */
+    public int getBossOutcomePoints() {
+<span class="fc bfc" id="L231" title="All 2 branches covered.">        if (isFinalBossFinished()) {</span>
+<span class="fc" id="L232">            return finalBoss.getPoints();</span>
+        }
+
+<span class="fc" id="L235">        return 0;</span>
+    }
+
+    public int getEventCount() {
+<span class="fc" id="L239">        return events.size;</span>
+    }
+
+    /**
+     * Assessment 2 extension. Checks whether a stopwatch effect is currently
+     * active.
+     */
+    public boolean isStopwatchActive() {
+<span class="fc bfc" id="L247" title="All 2 branches covered.">        for (HiddenEvent event : events) {</span>
+<span class="fc bfc" id="L248" title="All 2 branches covered.">            if (event.isStopwatchActive()) {</span>
+<span class="fc" id="L249">                return true;</span>
+            }
+<span class="fc" id="L251">        }</span>
+
+<span class="fc" id="L253">        return false;</span>
+    }
+
+    public String getMessage() {
+<span class="fc bfc" id="L257" title="All 2 branches covered.">        return messageTimer &gt; 0.0f ? message : &quot;&quot;;</span>
+    }
+
+    /**
+     * @return a string describing the boss fight
+     */
+    public String getBossStatus() {
+        // Assessment 2 extension: display final boss progress.
+<span class="pc bpc" id="L265" title="1 of 4 branches missed.">        if (finalBoss != null &amp;&amp; finalBoss.isBossActive()) {</span>
+<span class="fc" id="L266">            return &quot;Boss: &quot; + finalBoss.getBossHealth()</span>
+                    + &quot; hits left | &quot;
+<span class="fc" id="L268">                    + (int) Math.ceil(finalBoss.getBossTimer())</span>
+                    + &quot;s left&quot;;
+        }
+<span class="pc bpc" id="L271" title="1 of 2 branches missed.">        for (HiddenEvent event : events) {</span>
+<span class="nc bnc" id="L272" title="All 2 branches missed.">            if (event.isBossActive()) {</span>
+<span class="nc" id="L273">                return &quot;Boss goose needs &quot; + event.getBossHealth() + &quot; more bread | &quot;</span>
+<span class="nc" id="L274">                        + (int) Math.ceil(event.getBossTimer()) + &quot;s left&quot;;</span>
+            }
+<span class="nc" id="L276">        }</span>
+<span class="fc" id="L277">        return &quot;&quot;;</span>
+    }
+
+    /**
+     * Reset events for a new game
+     */
+    public void resetEvents() {
+<span class="fc" id="L284">        triggeredCount = 0;</span>
+<span class="fc" id="L285">        score = 0;</span>
+<span class="fc" id="L286">        message = &quot;&quot;;</span>
+<span class="fc" id="L287">        messageTimer = 0.0f;</span>
+
+<span class="fc bfc" id="L289" title="All 2 branches covered.">        for (HiddenEvent event : events) {</span>
+<span class="fc" id="L290">            event.reset();</span>
+<span class="fc" id="L291">        }</span>
+
+        // Assessment 2 extension: reset the final boss.
+<span class="fc bfc" id="L294" title="All 2 branches covered.">        if (finalBoss != null) {</span>
+<span class="fc" id="L295">            finalBoss.reset();</span>
+        }
+<span class="fc" id="L297">    }</span>
+
+    public void dispose() {
+<span class="nc bnc" id="L300" title="All 2 branches missed.">        for (HiddenEvent event : events) {</span>
+<span class="nc" id="L301">            event.dispose();</span>
+<span class="nc" id="L302">        }</span>
+        // Assessment 2 extension: dispose of the final boss.
+<span class="nc bnc" id="L304" title="All 2 branches missed.">        if (finalBoss != null) {</span>
+<span class="nc" id="L305">            finalBoss.dispose();</span>
+        }
+<span class="nc" id="L307">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GameState.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">core</a> &gt; <a href="index.source.html" class="el_package">io.mapjhak.goosepatrol.managers</a> &gt; <span class="el_source">GameState.java</span></div><h1>GameState.java</h1><pre class="source lang-java linenums">package io.mapjhak.goosepatrol.managers;
+
+/** lets tests simulate time, pauses and end conditions without running the game. */
+<span class="fc" id="L4">final class GameState {</span>
+    private static final float TIME_LIMIT = 300f;
+
+    private float elapsedTime;
+    private boolean running;
+    private boolean gameOver;
+
+    public float getElapsedTime() {
+<span class="nc" id="L12">        return elapsedTime;</span>
+    }
+
+    public float getTimeLimit() {
+<span class="nc" id="L16">        return TIME_LIMIT;</span>
+    }
+
+    public float getRemainingTime() {
+<span class="fc" id="L20">        return TIME_LIMIT - elapsedTime;</span>
+    }
+
+    public boolean isRunning() {
+<span class="fc" id="L24">        return running;</span>
+    }
+
+    public void setRunning(boolean running) {
+<span class="fc" id="L28">        this.running = running;</span>
+<span class="fc" id="L29">    }</span>
+
+    public void update(float dt) {
+<span class="pc bpc" id="L32" title="1 of 4 branches missed.">        if (running &amp;&amp; !gameOver) {</span>
+<span class="fc" id="L33">            elapsedTime = Math.min(TIME_LIMIT, elapsedTime + dt);</span>
+        }
+<span class="fc" id="L35">    }</span>
+
+    // check after collisions and boss updates have finished for this frame
+    public void checkEndConditions(boolean bossFinished, float sanity) {
+<span class="fc bfc" id="L39" title="All 6 branches covered.">        if (getRemainingTime() &lt;= 0f || bossFinished || sanity &lt;= 0f) {</span>
+<span class="fc" id="L40">            gameOver = true;</span>
+        }
+<span class="fc" id="L42">    }</span>
+
+    public boolean gameOver() {
+<span class="fc" id="L45">        return gameOver;</span>
+    }
+
+    public boolean hasWon(boolean bossDefeated, float sanity) {
+<span class="fc bfc" id="L49" title="All 6 branches covered.">        return bossDefeated &amp;&amp; getRemainingTime() &gt; 0f &amp;&amp; sanity &gt; 0f;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

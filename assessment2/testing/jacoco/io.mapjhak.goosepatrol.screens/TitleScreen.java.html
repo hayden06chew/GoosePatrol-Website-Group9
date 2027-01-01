@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TitleScreen.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">core</a> &gt; <a href="index.source.html" class="el_package">io.mapjhak.goosepatrol.screens</a> &gt; <span class="el_source">TitleScreen.java</span></div><h1>TitleScreen.java</h1><pre class="source lang-java linenums">package io.mapjhak.goosepatrol.screens;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.scenes.scene2d.InputEvent;
+import com.badlogic.gdx.scenes.scene2d.ui.Image;
+import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
+import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
+import com.badlogic.gdx.utils.ScreenUtils;
+
+import io.mapjhak.goosepatrol.Main;
+
+/**
+ * THe Title screen displayed when the application first launches, or when
+ * returning from a game. Shows Game logo and navigation menu
+ */
+public class TitleScreen extends ScreenAdapter {
+
+    /**
+     * Texture loaded for the logo
+     */
+    private Texture logoTexture;
+
+    /**
+     * Constucts the title screen
+     *
+     * @param game The main game instance, used for screen transitions
+     */
+    public TitleScreen(Main game) {
+<span class="nc" id="L31">        super(game);</span>
+<span class="nc" id="L32">    }</span>
+
+    /**
+     * Called when this screen becomes the current screen of the application.
+     * Initialises stage: the logo and menu buttons
+     */
+    @Override
+    public void show() {
+<span class="nc" id="L40">        super.show();</span>
+
+        // epic goose logo at the top of the screen;
+        // true enables mipmaps to keep it smooth when shrunk.
+<span class="nc" id="L44">        logoTexture = new Texture(Gdx.files.internal(&quot;logo.png&quot;), true);</span>
+<span class="nc" id="L45">        logoTexture.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);</span>
+
+<span class="nc" id="L47">        Image logo = new Image(logoTexture);</span>
+<span class="nc" id="L48">        float logoWidth = 560f;</span>
+        // keep the fixed size even when resizing the screen
+<span class="nc" id="L50">        float logoHeight = logoWidth * logoTexture.getHeight() / logoTexture.getWidth();</span>
+<span class="nc" id="L51">        logo.setSize(logoWidth, logoHeight);</span>
+<span class="nc" id="L52">        logo.setPosition(</span>
+<span class="nc" id="L53">                (stage.getWidth() - logoWidth) / 2f,</span>
+<span class="nc" id="L54">                stage.getHeight() - logoHeight - 20);</span>
+<span class="nc" id="L55">        stage.addActor(logo);</span>
+
+<span class="nc" id="L57">        TextButton playButton = new TextButton(&quot;Play&quot;, skin);</span>
+<span class="nc" id="L58">        playButton.setSize(BUTTON_WIDTH, BUTTON_HEIGHT);</span>
+<span class="nc" id="L59">        playButton.setPosition(</span>
+<span class="nc" id="L60">                (stage.getWidth() - BUTTON_WIDTH) / 2f,</span>
+<span class="nc" id="L61">                (stage.getHeight() - BUTTON_HEIGHT) / 2f + BUTTON_HEIGHT + 20);</span>
+<span class="nc" id="L62">        playButton.addListener(new ClickListener() {</span>
+            @Override
+            public void clicked(InputEvent event, float x, float y) {
+<span class="nc" id="L65">                game.setScreen(new SetupScreen(game));</span>
+<span class="nc" id="L66">            }</span>
+        });
+<span class="nc" id="L68">        stage.addActor(playButton);</span>
+
+<span class="nc" id="L70">        TextButton settingsButton = new TextButton(&quot;Settings&quot;, skin);</span>
+<span class="nc" id="L71">        settingsButton.setSize(BUTTON_WIDTH, BUTTON_HEIGHT);</span>
+<span class="nc" id="L72">        settingsButton.setPosition(</span>
+<span class="nc" id="L73">                (stage.getWidth() - BUTTON_WIDTH) / 2f,</span>
+<span class="nc" id="L74">                (stage.getHeight() - BUTTON_HEIGHT) / 2f);</span>
+<span class="nc" id="L75">        settingsButton.addListener(new ClickListener() {</span>
+            @Override
+            public void clicked(InputEvent event, float x, float y) {
+<span class="nc" id="L78">                game.setScreen(new SettingsScreen(game));</span>
+<span class="nc" id="L79">            }</span>
+        });
+<span class="nc" id="L81">        stage.addActor(settingsButton);</span>
+
+        // Assessment 2 extension: open the leaderboard.
+<span class="nc" id="L84">        TextButton leaderboardButton = new TextButton(&quot;Leaderboard&quot;, skin);</span>
+
+<span class="nc" id="L86">        leaderboardButton.setSize(BUTTON_WIDTH, BUTTON_HEIGHT);</span>
+
+<span class="nc" id="L88">        leaderboardButton.setPosition(</span>
+<span class="nc" id="L89">                (stage.getWidth() - BUTTON_WIDTH) / 2f,</span>
+<span class="nc" id="L90">                (stage.getHeight() - BUTTON_HEIGHT) / 2f</span>
+                        - BUTTON_HEIGHT - 20);
+
+<span class="nc" id="L93">        leaderboardButton.addListener(new ClickListener() {</span>
+            @Override
+            public void clicked(InputEvent event, float x, float y) {
+<span class="nc" id="L96">                game.setScreen(new LeaderboardScreen(game));</span>
+<span class="nc" id="L97">            }</span>
+        });
+
+<span class="nc" id="L100">        stage.addActor(leaderboardButton);</span>
+
+<span class="nc" id="L102">        TextButton quitButton = new TextButton(&quot;Quit&quot;, skin);</span>
+<span class="nc" id="L103">        quitButton.setSize(BUTTON_WIDTH, BUTTON_HEIGHT);</span>
+<span class="nc" id="L104">        quitButton.setPosition(</span>
+<span class="nc" id="L105">                (stage.getWidth() - BUTTON_WIDTH) / 2f,</span>
+<span class="nc" id="L106">                (stage.getHeight() - BUTTON_HEIGHT) / 2f</span>
+                        - 2 * (BUTTON_HEIGHT + 20));
+<span class="nc" id="L108">        quitButton.addListener(new ClickListener() {</span>
+            @Override
+            public void clicked(InputEvent event, float x, float y) {
+<span class="nc" id="L111">                Gdx.app.exit();</span>
+<span class="nc" id="L112">            }</span>
+        });
+<span class="nc" id="L114">        stage.addActor(quitButton);</span>
+
+<span class="nc" id="L116">    }</span>
+
+    /**
+     * Renders the title screen, clears background to black before drawing UI
+     *
+     * @param delta The time in seconds since the last render.
+     */
+    @Override
+    public void render(float delta) {
+<span class="nc" id="L125">        ScreenUtils.clear(Color.BLACK);</span>
+<span class="nc" id="L126">        super.render(delta);</span>
+<span class="nc" id="L127">    }</span>
+
+    /**
+     * Cleans up resources used by this screen
+     */
+    @Override
+    public void dispose() {
+<span class="nc" id="L134">        super.dispose();</span>
+<span class="nc" id="L135">        logoTexture.dispose();</span>
+<span class="nc" id="L136">    }</span>
+
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

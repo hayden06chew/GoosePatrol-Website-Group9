@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Item.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">core</a> &gt; <a href="index.source.html" class="el_package">io.mapjhak.goosepatrol.entities</a> &gt; <span class="el_source">Item.java</span></div><h1>Item.java</h1><pre class="source lang-java linenums">package io.mapjhak.goosepatrol.entities;
+
+import com.badlogic.gdx.math.Vector2;
+
+import io.mapjhak.goosepatrol.components.ItemData;
+import io.mapjhak.goosepatrol.components.ItemType;
+
+/**
+ * The item class stores an item, whether in the student inventory or actively
+ * on the ground.
+ */
+public class Item extends Entity {
+
+    /**
+     * {@link io.mapjhak.goosepatrol.components.ItemData} instance to store
+     * information specifically about this item
+     */
+    public ItemData data;
+    /**
+     * When this item is active, it means it's on the ground and actively
+     * repeling or attracting geese. While active this item also loses lifetime
+     */
+<span class="pc" id="L23">    public boolean active = false;</span>
+
+    // Assessment 2 extension: prevents repeated item-use rewards.
+<span class="pc" id="L26">    public boolean usageRewarded = false;</span>
+
+    /**
+     * How long this item has before it disappears
+     */
+    public float lifetime;
+
+    /**
+     * @param type of item, deduced from
+     *             {@link io.mapjhak.goosepatrol.components.ItemType} and unwrapped
+     *             into a
+     *             full {@link io.mapjhak.goosepatrol.components.ItemData} instance.
+     */
+    public Item(ItemType type) {
+<span class="fc" id="L40">        super(</span>
+                // makeTexture(),
+<span class="fc" id="L42">                ItemData.getFromType(type).texture,</span>
+                new Vector2(0.0f, 0.0f),
+                0.0f,
+                16.0f);
+
+<span class="fc" id="L47">        data = ItemData.getFromType(type);</span>
+<span class="fc" id="L48">        lifetime = ItemData.getFromType(type).itemLifetime;</span>
+<span class="fc" id="L49">    }</span>
+
+    /**
+     * Creates this item from the equivalent projectile
+     *
+     * @param projectile to create item from
+     */
+    public Item(Projectile projectile) {
+<span class="nc" id="L57">        super(</span>
+<span class="nc" id="L58">                projectile.getSprite().getTexture(),</span>
+<span class="nc" id="L59">                projectile.getCentre(),</span>
+<span class="nc" id="L60">                projectile.getRotation(),</span>
+<span class="nc" id="L61">                projectile.getCollision().radius);</span>
+
+<span class="nc" id="L63">        active = true;</span>
+<span class="nc" id="L64">        data = projectile.data;</span>
+<span class="nc" id="L65">        lifetime = projectile.data.itemLifetime;</span>
+
+        // A thrown item has already been used.
+<span class="nc" id="L68">        usageRewarded = true;</span>
+<span class="nc" id="L69">    }</span>
+
+    /**
+     * Turns this item into a projectile object
+     *
+     * @param student the student that threw the item
+     * @param speed   the speed at which the item was thrown
+     * @return projectile with appropriate settings
+     */
+    public Projectile toProjectile(Student student, float speed) {
+<span class="nc" id="L79">        return new Projectile(this, speed, student);</span>
+    }
+
+    /**
+     * (non-Javadoc) Applies tick to item. Simply updates lifetime
+     *
+     * @see io.mapjhak.goosepatrol.entities.Entity#tick(float)
+     */
+    @Override
+    public void tick(float dt) {
+<span class="nc bnc" id="L89" title="All 2 branches missed.">        if (active) {</span>
+<span class="nc" id="L90">            lifetime -= dt;</span>
+        }
+
+<span class="nc" id="L93">    }</span>
+
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

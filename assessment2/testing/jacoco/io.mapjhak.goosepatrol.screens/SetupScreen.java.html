@@ -1,0 +1,278 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SetupScreen.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">core</a> &gt; <a href="index.source.html" class="el_package">io.mapjhak.goosepatrol.screens</a> &gt; <span class="el_source">SetupScreen.java</span></div><h1>SetupScreen.java</h1><pre class="source lang-java linenums">package io.mapjhak.goosepatrol.screens;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.scenes.scene2d.Group;
+import com.badlogic.gdx.scenes.scene2d.InputEvent;
+import com.badlogic.gdx.scenes.scene2d.ui.ButtonGroup;
+import com.badlogic.gdx.scenes.scene2d.ui.Image;
+import com.badlogic.gdx.scenes.scene2d.ui.Label;
+import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
+import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
+
+import io.mapjhak.goosepatrol.Main;
+import io.mapjhak.goosepatrol.components.Difficulty;
+import io.mapjhak.goosepatrol.components.MapSettings;
+import io.mapjhak.goosepatrol.managers.DebugManager;
+
+/**
+ * The Setup screen for the game where the user selects difficulty and day/night
+ * mode Also shows the tutorial infographic
+ */
+public class SetupScreen extends ScreenAdapter {
+
+    /**
+     * Group containing difficulty selection buttons
+     */
+    Group difficultyMenu;
+
+    /**
+     * Assessment 2 extension: stores the player's selected difficulty.
+     */
+<span class="nc" id="L33">    private Difficulty selectedDifficulty = Difficulty.BEGINNER;</span>
+
+    /**
+     * The texture loaded for the tutorial graphic
+     */
+    private Texture tutorialTexture;
+
+    /**
+     * The UI image actor used to display the tutorial graphic on stage
+     */
+    private Image tutorialImage;
+
+    /**
+     * Constructs the setup screen.
+     *
+     * @param game The Main game instance, used for screen transitions
+     */
+    public SetupScreen(final Main game) {
+<span class="nc" id="L51">        super(game);</span>
+<span class="nc" id="L52">        difficultyMenu = new Group();</span>
+<span class="nc" id="L53">    }</span>
+
+    /**
+     * Assessment 2 extension: preserves difficulty when returning from the
+     * tutorial.
+     */
+    public SetupScreen(Main game, Difficulty difficulty) {
+<span class="nc" id="L60">        this(game);</span>
+<span class="nc" id="L61">        selectedDifficulty = difficulty;</span>
+<span class="nc" id="L62">    }</span>
+
+    /**
+     * Called when this screen becomes the current screen of the application.
+     * Initialises the UI stage: tutorial graphic, difficulty buttons, day/night
+     * toggle and the main 'play' button.
+     */
+    @Override
+    public void show() {
+<span class="nc" id="L71">        super.show();</span>
+
+<span class="nc" id="L73">        tutorialTexture = new Texture(Gdx.files.internal(&quot;intro-screen-krita.png&quot;));</span>
+
+<span class="nc" id="L75">        TextButton playButton = new TextButton(&quot;Play&quot;, skin);</span>
+<span class="nc" id="L76">        playButton.setSize(BUTTON_WIDTH * 1.5f, BUTTON_HEIGHT * 1.5f);</span>
+<span class="nc" id="L77">        playButton.setPosition(</span>
+<span class="nc" id="L78">                (stage.getWidth() - BUTTON_WIDTH * 1.5f) / 2f,</span>
+<span class="nc" id="L79">                (stage.getHeight() - BUTTON_HEIGHT * 1.5f) / 2f - 300);</span>
+<span class="nc" id="L80">        playButton.addListener(new ClickListener() {</span>
+            @Override
+            public void clicked(InputEvent event, float x, float y) {
+                // Assessment 2 extension: pass selected difficulty.
+<span class="nc" id="L84">                game.setScreen(new GameScreen(game, selectedDifficulty));</span>
+<span class="nc" id="L85">            }</span>
+        });
+<span class="nc" id="L87">        stage.addActor(playButton);</span>
+
+<span class="nc" id="L89">        Label volumeHint = new Label(&quot;Adjust music and sound effects in Settings.&quot;, skin);</span>
+<span class="nc" id="L90">        volumeHint.pack();</span>
+<span class="nc" id="L91">        volumeHint.setPosition(</span>
+<span class="nc" id="L92">                (stage.getWidth() - volumeHint.getWidth()) / 2f,</span>
+<span class="nc" id="L93">                playButton.getY() - volumeHint.getHeight() - 15f);</span>
+<span class="nc" id="L94">        stage.addActor(volumeHint);</span>
+
+<span class="nc" id="L96">        final TextButton lightDarkButton = new TextButton(&quot;Day&quot;, skin);</span>
+<span class="nc" id="L97">        lightDarkButton.setSize(BUTTON_WIDTH, BUTTON_HEIGHT);</span>
+<span class="nc" id="L98">        lightDarkButton.setPosition(</span>
+<span class="nc" id="L99">                (stage.getWidth() - BUTTON_WIDTH) / 2f,</span>
+<span class="nc" id="L100">                (stage.getHeight() - BUTTON_HEIGHT) / 2f - 100 - BUTTON_HEIGHT - 20);</span>
+
+<span class="nc bnc" id="L102" title="All 2 branches missed.">        if (MapSettings.nightMode) {</span>
+
+<span class="nc" id="L104">            lightDarkButton.setText(&quot;Night&quot;);</span>
+        }
+
+<span class="nc" id="L107">        lightDarkButton.addListener(new ClickListener() {</span>
+            @Override
+            public void clicked(InputEvent event, float x, float y) {
+<span class="nc bnc" id="L110" title="All 2 branches missed.">                if (MapSettings.nightMode) {</span>
+<span class="nc" id="L111">                    MapSettings.nightMode = false;</span>
+<span class="nc" id="L112">                    lightDarkButton.setText(&quot;Day&quot;);</span>
+
+                } else {
+<span class="nc" id="L115">                    MapSettings.nightMode = true;</span>
+<span class="nc" id="L116">                    lightDarkButton.setText(&quot;Night&quot;);</span>
+                }
+<span class="nc" id="L118">            }</span>
+
+        });
+<span class="nc" id="L121">        stage.addActor(lightDarkButton);</span>
+<span class="nc" id="L122">        TextButton beginnerButton = new TextButton(&quot;Beginner&quot;, skin);</span>
+<span class="nc" id="L123">        beginnerButton.setSize(BUTTON_WIDTH, BUTTON_HEIGHT);</span>
+<span class="nc" id="L124">        beginnerButton.setPosition(0, 0);</span>
+<span class="nc" id="L125">        beginnerButton.addListener(new ClickListener() {</span>
+            @Override
+            public void clicked(InputEvent event, float x, float y) {
+                // Assessment 2 extension: apply selected difficulty.
+<span class="nc" id="L129">                selectedDifficulty = Difficulty.BEGINNER;</span>
+                if (DebugManager.debugMode) {
+                    System.out.println(&quot;Set difficulty to Beginner&quot;);
+                }
+<span class="nc" id="L133">            }</span>
+        });
+<span class="nc" id="L135">        difficultyMenu.addActor(beginnerButton);</span>
+
+<span class="nc" id="L137">        TextButton normalButton = new TextButton(&quot;Normal&quot;, skin);</span>
+<span class="nc" id="L138">        normalButton.setSize(BUTTON_WIDTH, BUTTON_HEIGHT);</span>
+<span class="nc" id="L139">        normalButton.setPosition(BUTTON_WIDTH + 20, 0);</span>
+<span class="nc" id="L140">        normalButton.addListener(new ClickListener() {</span>
+            @Override
+            public void clicked(InputEvent event, float x, float y) {
+                // Assessment 2 extension: apply selected difficulty.
+<span class="nc" id="L144">                selectedDifficulty = Difficulty.NORMAL;</span>
+                if (DebugManager.debugMode) {
+                    System.out.println(&quot;Set difficulty to Normal&quot;);
+                }
+<span class="nc" id="L148">            }</span>
+        });
+<span class="nc" id="L150">        difficultyMenu.addActor(normalButton);</span>
+
+<span class="nc" id="L152">        TextButton ExpertButton = new TextButton(&quot;Expert&quot;, skin);</span>
+<span class="nc" id="L153">        ExpertButton.setSize(BUTTON_WIDTH, BUTTON_HEIGHT);</span>
+<span class="nc" id="L154">        ExpertButton.setPosition(2 * BUTTON_WIDTH + 40, 0);</span>
+<span class="nc" id="L155">        ExpertButton.addListener(new ClickListener() {</span>
+            @Override
+            public void clicked(InputEvent event, float x, float y) {
+                // Assessment 2 extension: apply selected difficulty.
+<span class="nc" id="L159">                selectedDifficulty = Difficulty.EXPERT;</span>
+                if (DebugManager.debugMode) {
+                    System.out.println(&quot;Set difficulty to Expert&quot;);
+                }
+<span class="nc" id="L163">            }</span>
+        });
+<span class="nc" id="L165">        difficultyMenu.addActor(ExpertButton);</span>
+
+        // Assessment 2 extension: highlight the selected difficulty.
+<span class="nc" id="L168">        TextButton.TextButtonStyle difficultyStyle = new TextButton.TextButtonStyle(beginnerButton.getStyle());</span>
+
+<span class="nc" id="L170">        difficultyStyle.checked = difficultyStyle.over;</span>
+<span class="nc" id="L171">        difficultyStyle.checkedOver = difficultyStyle.over;</span>
+<span class="nc" id="L172">        difficultyStyle.checkedFontColor = skin.getColor(&quot;TextActive&quot;);</span>
+<span class="nc" id="L173">        difficultyStyle.checkedOverFontColor = skin.getColor(&quot;TextActive&quot;);</span>
+
+<span class="nc" id="L175">        beginnerButton.setStyle(difficultyStyle);</span>
+<span class="nc" id="L176">        normalButton.setStyle(difficultyStyle);</span>
+<span class="nc" id="L177">        ExpertButton.setStyle(difficultyStyle);</span>
+
+<span class="nc" id="L179">        ButtonGroup&lt;TextButton&gt; difficultyGroup = new ButtonGroup&lt;&gt;(</span>
+                beginnerButton, normalButton, ExpertButton);
+
+<span class="nc" id="L182">        difficultyGroup.setMinCheckCount(1);</span>
+<span class="nc" id="L183">        difficultyGroup.setMaxCheckCount(1);</span>
+
+        // Assessment 2 extension: restore selected difficulty.
+<span class="nc bnc" id="L186" title="All 4 branches missed.">        switch (selectedDifficulty) {</span>
+            case BEGINNER:
+<span class="nc" id="L188">                beginnerButton.setChecked(true);</span>
+<span class="nc" id="L189">                break;</span>
+
+            case NORMAL:
+<span class="nc" id="L192">                normalButton.setChecked(true);</span>
+<span class="nc" id="L193">                break;</span>
+
+            case EXPERT:
+<span class="nc" id="L196">                ExpertButton.setChecked(true);</span>
+                break;
+        }
+
+<span class="nc" id="L200">        difficultyMenu.setPosition(</span>
+<span class="nc" id="L201">                stage.getWidth() / 2f - 1.5f * BUTTON_WIDTH - 20,</span>
+<span class="nc" id="L202">                stage.getHeight() / 2f - 60.0f);</span>
+<span class="nc" id="L203">        stage.addActor(difficultyMenu);</span>
+
+<span class="nc" id="L205">        tutorialImage = new Image(tutorialTexture);</span>
+        // Fit the picture above the difficulty buttons.
+<span class="nc" id="L207">        float tutorialBottom = difficultyMenu.getY() + BUTTON_HEIGHT + 20f;</span>
+<span class="nc" id="L208">        float availableHeight = stage.getHeight() - tutorialBottom - 20f;</span>
+<span class="nc" id="L209">        float availableWidth = stage.getWidth() - 40f;</span>
+<span class="nc" id="L210">        float tutorialScale = Math.min(2f, Math.min(</span>
+<span class="nc" id="L211">                availableWidth / tutorialImage.getWidth(),</span>
+<span class="nc" id="L212">                availableHeight / tutorialImage.getHeight()));</span>
+<span class="nc" id="L213">        tutorialImage.setScale(tutorialScale);</span>
+        // Leave the same space on both sides.
+<span class="nc" id="L215">        float scaledWidth = tutorialImage.getWidth() * tutorialScale;</span>
+<span class="nc" id="L216">        tutorialImage.setPosition((stage.getWidth() - scaledWidth) / 2f, tutorialBottom);</span>
+<span class="nc" id="L217">        stage.addActor(tutorialImage);</span>
+
+        // Assessment 2 extension: additional gameplay tutorial.
+<span class="nc" id="L220">        TextButton tutorialButton = new TextButton(&quot;How to Play&quot;, skin);</span>
+
+<span class="nc" id="L222">        tutorialButton.setSize(200, BUTTON_HEIGHT);</span>
+
+<span class="nc" id="L224">        tutorialButton.setPosition(</span>
+<span class="nc" id="L225">                stage.getWidth() / 2f + 110,</span>
+                255);
+
+<span class="nc" id="L228">        tutorialButton.addListener(new ClickListener() {</span>
+            @Override
+            public void clicked(InputEvent event, float x, float y) {
+<span class="nc" id="L231">                game.setScreen(</span>
+                        new TutorialScreen(game, selectedDifficulty));
+<span class="nc" id="L233">            }</span>
+        });
+
+<span class="nc" id="L236">        stage.addActor(tutorialButton);</span>
+        // Assessment 2 extension: return to the main menu.
+<span class="nc" id="L238">        TextButton menuButton = new TextButton(&quot;Main Menu&quot;, skin);</span>
+
+<span class="nc" id="L240">        menuButton.setSize(200, BUTTON_HEIGHT);</span>
+
+<span class="nc" id="L242">        menuButton.setPosition(</span>
+<span class="nc" id="L243">                stage.getWidth() / 2f - 310,</span>
+                255);
+
+<span class="nc" id="L246">        menuButton.addListener(new ClickListener() {</span>
+            @Override
+            public void clicked(InputEvent event, float x, float y) {
+<span class="nc" id="L249">                game.setScreen(new TitleScreen(game));</span>
+<span class="nc" id="L250">            }</span>
+        });
+
+<span class="nc" id="L253">        stage.addActor(menuButton);</span>
+<span class="nc" id="L254">    }</span>
+
+    /**
+     * Render the setting screen, clears background to dark grey before drawing
+     *
+     * @param delta The time in seconds since the last render.
+     */
+    @Override
+    public void render(float delta) {
+<span class="nc" id="L263">        Gdx.gl.glClearColor(0.2f, 0.2f, 0.2f, 1);</span>
+<span class="nc" id="L264">        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);</span>
+<span class="nc" id="L265">        super.render(delta);</span>
+
+<span class="nc" id="L267">    }</span>
+
+    /**
+     * Cleans up resources used by this screen.
+     */
+    @Override
+    public void dispose() {
+<span class="nc" id="L274">        tutorialTexture.dispose();</span>
+<span class="nc" id="L275">        super.dispose();</span>
+<span class="nc" id="L276">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

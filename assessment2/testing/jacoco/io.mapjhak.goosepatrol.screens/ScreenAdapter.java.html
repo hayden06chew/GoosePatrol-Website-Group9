@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ScreenAdapter.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">core</a> &gt; <a href="index.source.html" class="el_package">io.mapjhak.goosepatrol.screens</a> &gt; <span class="el_source">ScreenAdapter.java</span></div><h1>ScreenAdapter.java</h1><pre class="source lang-java linenums">package io.mapjhak.goosepatrol.screens;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Screen;
+import com.badlogic.gdx.graphics.Texture.TextureFilter;
+import com.badlogic.gdx.scenes.scene2d.Stage;
+import com.badlogic.gdx.scenes.scene2d.ui.Skin;
+import com.badlogic.gdx.utils.viewport.FitViewport;
+
+import io.mapjhak.goosepatrol.Main;
+import io.mapjhak.goosepatrol.managers.GameManager;
+
+/**
+ * Base class for game screens, providing standard UI components, a common skin
+ * configuration and consistent viewport scaling.
+ *
+ * Assessment 2 extension. Supports shared gameplay sessions across screen
+ * transitions and explicit screen resource disposal.
+ *
+ * Supports FR_PAUSE_STATE and QR_MAINTAINABILITY.
+ */
+public class ScreenAdapter implements Screen {
+
+    /**
+     * Main game class to handle screen transitions and game state
+     */
+    final Main game;
+// Assessment 2: Preserve the current gameplay session
+// when transitioning between gameplay and settings screens.
+    GameManager gameManager;
+
+    /**
+     * Returns the gameplay session associated with this screen.
+     *
+     * @return Current GameManager, or null if no session is associated.
+     */
+    public GameManager getGameManager() {
+<span class="nc" id="L38">        return gameManager;</span>
+    }
+
+    /**
+     * Standardised width for buttons across all screens
+     */
+<span class="nc" id="L44">    int BUTTON_WIDTH = 150;</span>
+    /**
+     * Standardised height for buttons across all screens
+     */
+<span class="nc" id="L48">    int BUTTON_HEIGHT = 50;</span>
+
+    // the menus are layed out for a 1200x900 window same as the launcher
+    // FitViewport scales that to the size
+    /**
+     * Virtual width for the UI
+     */
+    static final float UI_WIDTH = 1200f;
+    /**
+     * Virtual height for the UI
+     */
+    static final float UI_HEIGHT = 900f;
+
+    /**
+     * The Scene2D stage used for managing and drawing UI actors.
+     */
+    Stage stage;
+    /**
+     * The Scene2D Skin containing textures, fonts and styles
+     */
+    Skin skin;
+
+    /**
+     * Constructs a new screen adapter
+     *
+     * @param game The main game instance
+     */
+<span class="nc" id="L75">    public ScreenAdapter(Main game) {</span>
+<span class="nc" id="L76">        this.game = game;</span>
+<span class="nc" id="L77">    }</span>
+
+    /**
+     * Called when this screen becomes the current screen for the game.
+     * Initializes the UI {@link Stage} with a {@link FitViewport}, sets the
+     * input processor, and loads the default UI {@link Skin} with linear
+     * texture filtering for smooth fonts.
+     */
+    @Override
+    public void show() {
+        // Prepare your screen here.
+<span class="nc" id="L88">        stage = new Stage(new FitViewport(UI_WIDTH, UI_HEIGHT));</span>
+<span class="nc" id="L89">        Gdx.input.setInputProcessor(stage);</span>
+<span class="nc" id="L90">        skin = new Skin(Gdx.files.internal(&quot;goose-skin/skin.json&quot;));</span>
+        // smooths the font when the window is stretched bigger, otherwise the edges go
+        // jagged
+<span class="nc" id="L93">        skin.getFont(&quot;LilitaOne20px&quot;).getRegion().getTexture().setFilter(TextureFilter.Linear, TextureFilter.Linear);</span>
+<span class="nc" id="L94">    }</span>
+
+    /**
+     * Renders the screen and updates the UI stage.
+     *
+     * @param delta The time in seconds since the last render.
+     */
+    @Override
+    public void render(float delta) {
+        // Draw your screen here. &quot;delta&quot; is the time since last render in seconds.
+        // with a big lag spike, a delta time of say 1s would break animations, set the
+        // max delta to 1/30s
+<span class="nc" id="L106">        stage.act(Math.min(Gdx.graphics.getDeltaTime(), 1 / 30f));</span>
+
+<span class="nc" id="L108">        stage.draw();</span>
+<span class="nc" id="L109">    }</span>
+
+    /**
+     * Called when the application is resized. Updates the stage's viewport to
+     * ensure UI elements scale correctly and click coordinates remain accurate
+     * (cause they didn't for the longest time).
+     *
+     * @param width The new width of the window in pixels.
+     * @param height The new height of the window in pixels.
+     */
+    @Override
+    public void resize(int width, int height) {
+        // If the window is minimized on a desktop (LWJGL3) platform, width and height
+        // are 0, which causes problems.
+        // In that case, we don't resize anything, and wait for the window to be a
+        // normal size before updating.
+<span class="nc bnc" id="L125" title="All 4 branches missed.">        if (width &lt;= 0 || height &lt;= 0) {</span>
+<span class="nc" id="L126">            return;</span>
+        }
+
+        // Resize your screen here. The parameters represent the new window size.
+        // without this the stage keeps the old window size, so clicks get mapped to the
+        // wrong place and buttons stop working
+<span class="nc" id="L132">        stage.getViewport().update(width, height, true);</span>
+<span class="nc" id="L133">    }</span>
+
+    /**
+     * Invoked when your application is unfocused
+     */
+    @Override
+    public void pause() {
+<span class="nc" id="L140">    }</span>
+
+    /**
+     * Invoked when the application is refocused
+     */
+    @Override
+    public void resume() {
+<span class="nc" id="L147">    }</span>
+
+    /**
+     * Called when this screen is no longer the current screen for the game.
+     * Clears the active input processor to stop hidden screens intercepting
+     * inputs.
+     */
+    @Override
+    public void hide() {
+        // This method is called when another screen replaces this one.
+<span class="nc" id="L157">        Gdx.input.setInputProcessor(null);</span>
+<span class="nc" id="L158">    }</span>
+
+    /**
+     * Releases the UI stage and skin owned by this screen.
+     *
+     * Gameplay sessions and application-wide resources are managed separately
+     * by Main to support safe screen transitions.
+     */
+    @Override
+    public void dispose() {
+        // Destroy screen's assets here.
+<span class="nc" id="L169">        stage.dispose();</span>
+<span class="nc" id="L170">        skin.dispose();</span>
+<span class="nc" id="L171">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

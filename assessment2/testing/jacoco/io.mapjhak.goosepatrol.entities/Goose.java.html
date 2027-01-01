@@ -1,0 +1,478 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Goose.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">core</a> &gt; <a href="index.source.html" class="el_package">io.mapjhak.goosepatrol.entities</a> &gt; <span class="el_source">Goose.java</span></div><h1>Goose.java</h1><pre class="source lang-java linenums">package io.mapjhak.goosepatrol.entities;
+
+import java.util.List;
+
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.math.Vector2;
+
+import io.mapjhak.goosepatrol.components.GooseNavigationGrid;
+
+// Goose class. one hungry goose, the main &quot;enemy&quot; of the game.
+// Geese never get hurt. they get fed instead and a full goose calms down and walks away.
+// GooseManager creates the geese and tells them about food and scares so this class only decides how goose reacts.
+/**
+ * Goose class. Stores one instance of a goose, the main &quot;enemy&quot; of the game.
+ * They can be fed or scared away.
+ * {@link io.mapjhak.goosepatrol.managers.GooseManager} manages an
+ * {@link com.badlogic.gdx.utils.Array} of geese.
+ */
+public class Goose extends Entity {
+
+    /**
+     * State is a list of the states a goose can be in
+     */
+<span class="nc" id="L25">    public enum State {</span>
+<span class="nc" id="L26">        CHASING, // walking towards the student</span>
+<span class="nc" id="L27">        DISTRACTED, // walking towards food on the ground</span>
+<span class="nc" id="L28">        FLEEING, // running away from something scary</span>
+<span class="nc" id="L29">        LEAVING, // full and calm, walking away before it disappears</span>
+    }
+
+    /**
+     * How full a goose needs to get for it to disperse
+     */
+    private static final float MAX_SATIETY = 100.0f;
+
+    /**
+     * How full a goose gets with each food item
+     */
+    private static final float FOOD_SATIETY = MAX_SATIETY;
+
+    /**
+     * Speed in px/s. Faster when fleeing and slower when leaving disinterested
+     */
+    private static final float CHASE_SPEED = 100.0f; // also for walking to food
+    private static final float FLEE_SPEED = 160.0f;
+    private static final float LEAVE_SPEED = 80.0f;
+    // Assessment 2 extension: temporary movement speed modifier.
+<span class="nc" id="L49">    private float speedMultiplier = 1.0f;</span>
+
+    // timers
+    private static final float DIGEST_DURATION = 4.0f;
+    private static final float FLEE_DURATION = 3.0f;
+    private static final float LEAVE_DURATION = 3.0f;
+    private static final float EAT_DURATION = 3.0f;
+
+    /**
+     * The size difference between the collision geometry and the sprite size.
+     * This is typical of bullet hell games
+     */
+    private static final float HITBOX_SCALE = 0.35f;
+
+    /**
+     * The student that the geese target
+     */
+    private final Student target;
+<span class="nc" id="L67">    private State state = State.CHASING;</span>
+<span class="nc" id="L68">    private float satiety = 0.0f;</span>
+
+<span class="nc" id="L70">    private float digestTimer = 0.0f;</span>
+<span class="nc" id="L71">    private float stateTimer = 0.0f; // counts down while FLEEING or LEAVING</span>
+<span class="nc" id="L72">    private float eatTimer = 0.0f;</span>
+
+<span class="nc" id="L74">    public float attackTimer = 0.0f;</span>
+<span class="nc" id="L75">    public float walkTimer = 0.0f;</span>
+
+<span class="nc" id="L77">    private final Vector2 foodPosition = new Vector2();</span>
+<span class="nc" id="L78">    private final Vector2 scarePosition = new Vector2();</span>
+
+    // Assessment 2 extension: track player repellent.
+<span class="nc" id="L81">    private boolean repelledByPlayer = false;</span>
+
+    // Assessment 2 extension: prevent repeated distraction rewards.
+<span class="nc" id="L84">    private boolean distractionRewarded = false;</span>
+
+    // reused every frame for the movement step so no new objects each tick
+<span class="nc" id="L87">    private final Vector2 movement = new Vector2();</span>
+
+    private static final float PATH_REFRESH_DISTANCE = 16f;
+<span class="nc" id="L90">    private List&lt;Vector2&gt; chasePath = List.of();</span>
+    private int nextWaypoint;
+    private float pathRetryTime;
+<span class="nc" id="L93">    private final Vector2 lastPathGoal = new Vector2();</span>
+
+    /**
+     * Creates this goose
+     *
+     * @param textureRegion to use for this goose, for animated textures
+     * @param spawnPoint    where the goose exists
+     * @param target        sets its target as the student
+     */
+    public Goose(TextureRegion textureRegion, Vector2 spawnPoint, Student target) {
+<span class="nc" id="L103">        super(textureRegion, spawnPoint.cpy(), 0.0f, hitboxRadius(textureRegion));</span>
+<span class="nc" id="L104">        this.target = target;</span>
+<span class="nc" id="L105">    }</span>
+
+    // Reactions
+    /**
+     * Distracts this goose to a piece of food if it's not full
+     *
+     * @param food to distract it
+     */
+    public boolean distractTo(Vector2 food) {
+        // Assessment 2 extension: allow geese to change distraction targets.
+<span class="nc bnc" id="L115" title="All 4 branches missed.">        if ((state != State.CHASING &amp;&amp; state != State.DISTRACTED)</span>
+<span class="nc bnc" id="L116" title="All 2 branches missed.">                || isDigesting()) {</span>
+<span class="nc" id="L117">            return false;</span>
+        }
+
+<span class="nc bnc" id="L120" title="All 2 branches missed.">        if (!isFollowing(food)) {</span>
+<span class="nc" id="L121">            resetPath();</span>
+        }
+<span class="nc" id="L123">        foodPosition.set(food);</span>
+<span class="nc" id="L124">        state = State.DISTRACTED;</span>
+
+<span class="nc" id="L126">        return true;</span>
+    }
+
+    public boolean isFollowing(Vector2 food) {
+<span class="nc bnc" id="L130" title="All 4 branches missed.">        return state == State.DISTRACTED &amp;&amp; foodPosition.equals(food);</span>
+    }
+
+    /**
+     * Forgets the food this goose was chasing when it disappears
+     */
+    public void forgetFood() {
+<span class="nc bnc" id="L137" title="All 2 branches missed.">        if (state == State.DISTRACTED) {</span>
+<span class="nc" id="L138">            resetPath();</span>
+<span class="nc" id="L139">            state = State.CHASING;</span>
+        }
+<span class="nc" id="L141">    }</span>
+
+    /**
+     * Sets attach timers, this is a visual-only method used for timing the
+     * attack animation
+     */
+    public void attack() {
+<span class="nc" id="L148">        attackTimer = 0.0f;</span>
+<span class="nc" id="L149">        walkTimer = 0.0f;</span>
+<span class="nc" id="L150">    }</span>
+
+    /**
+     * @return true if the goose wants food (chasing or distracted and not
+     *         digesting)
+     */
+    public boolean wantsFood() {
+<span class="nc bnc" id="L157" title="All 6 branches missed.">        return (state == State.CHASING || state == State.DISTRACTED) &amp;&amp; !isDigesting();</span>
+    }
+
+    /**
+     * Called every frame to eat some food
+     *
+     * @param dt time since last frame
+     * @return result of feed()
+     */
+    public boolean eat(float dt) {
+<span class="nc" id="L167">        eatTimer += dt;</span>
+<span class="nc bnc" id="L168" title="All 2 branches missed.">        if (eatTimer &lt; EAT_DURATION) {</span>
+<span class="nc" id="L169">            return false;</span>
+        }
+<span class="nc" id="L171">        return feed();</span>
+    }
+
+    /**
+     * Feeds food to the goose and updates its state accordingly
+     *
+     * @return true if the goose consumed the food
+     */
+    public boolean feed() {
+<span class="nc bnc" id="L180" title="All 2 branches missed.">        if (!wantsFood()) {</span>
+<span class="nc" id="L181">            return false;</span>
+        }
+
+<span class="nc" id="L184">        satiety = Math.min(satiety + FOOD_SATIETY, MAX_SATIETY);</span>
+
+<span class="nc bnc" id="L186" title="All 2 branches missed.">        if (satiety &gt;= MAX_SATIETY) {</span>
+<span class="nc" id="L187">            state = State.LEAVING;</span>
+<span class="nc" id="L188">            stateTimer = LEAVE_DURATION;</span>
+        } else {
+            // not full yet, so it goes back to the student for a while
+            // this stops the player from just spamming food
+<span class="nc" id="L192">            state = State.CHASING;</span>
+<span class="nc" id="L193">            digestTimer = DIGEST_DURATION;</span>
+        }
+<span class="nc" id="L195">        return true;</span>
+
+    }
+
+    /**
+     * Scares this goose away from a certain point
+     *
+     * @param point to scare this goose away from
+     */
+    public boolean scareFrom(Vector2 point) {
+<span class="nc bnc" id="L205" title="All 2 branches missed.">        if (state == State.LEAVING) {</span>
+<span class="nc" id="L206">            return false;</span>
+        }
+
+<span class="nc" id="L209">        repelledByPlayer = false;</span>
+<span class="nc" id="L210">        scarePosition.set(point);</span>
+<span class="nc" id="L211">        state = State.FLEEING;</span>
+<span class="nc" id="L212">        stateTimer = FLEE_DURATION;</span>
+
+<span class="nc" id="L214">        return true;</span>
+    }
+    // Assessment 2 extension: flee from the player's repellent.
+
+    public boolean repelFrom(Vector2 point) {
+<span class="nc bnc" id="L219" title="All 2 branches missed.">        if (!scareFrom(point)) {</span>
+<span class="nc" id="L220">            return false;</span>
+        }
+
+<span class="nc" id="L223">        repelledByPlayer = true;</span>
+
+<span class="nc" id="L225">        return true;</span>
+    }
+
+    // Assessment 2 extension: end the repellent effect.
+    public void stopRepelling() {
+<span class="nc bnc" id="L230" title="All 2 branches missed.">        if (repelledByPlayer) {</span>
+<span class="nc" id="L231">            repelledByPlayer = false;</span>
+
+<span class="nc bnc" id="L233" title="All 2 branches missed.">            if (state == State.FLEEING) {</span>
+<span class="nc" id="L234">                state = State.CHASING;</span>
+<span class="nc" id="L235">                stateTimer = 0.0f;</span>
+            }
+        }
+<span class="nc" id="L238">    }</span>
+
+    // Getters
+    public State getState() {
+<span class="nc" id="L242">        return state;</span>
+    }
+
+    public float getSatiety() {
+<span class="nc" id="L246">        return satiety;</span>
+    }
+
+    public float getMaxSatiety() {
+<span class="nc" id="L250">        return MAX_SATIETY;</span>
+    }
+
+    public boolean isDigesting() {
+<span class="nc bnc" id="L254" title="All 2 branches missed.">        return digestTimer &gt; 0.0f;</span>
+    }
+
+    // a leaving goose is calm so touching it costs no sanity
+    public boolean isHarmless() {
+<span class="nc bnc" id="L259" title="All 2 branches missed.">        return state == State.LEAVING;</span>
+    }
+
+    /**
+     * Assessment 2 extension: allows each goose to award distraction points
+     * only once.
+     */
+    public boolean claimDistractionReward() {
+<span class="nc bnc" id="L267" title="All 2 branches missed.">        if (distractionRewarded) {</span>
+<span class="nc" id="L268">            return false;</span>
+        }
+
+<span class="nc" id="L271">        distractionRewarded = true;</span>
+<span class="nc" id="L272">        return true;</span>
+    }
+
+    // true once a leaving goose has walked away, GooseManager then removes it
+    public boolean isDispersed() {
+<span class="nc bnc" id="L277" title="All 4 branches missed.">        return state == State.LEAVING &amp;&amp; stateTimer &lt;= 0.0f;</span>
+    }
+
+    /**
+     * (non-Javadoc) A goose tick
+     *
+     * @see io.mapjhak.goosepatrol.entities.Entity#tick(float)
+     */
+    @Override
+    public void tick(float dt) {
+<span class="nc" id="L287">        tick(dt, null);</span>
+<span class="nc" id="L288">    }</span>
+
+    public void tick(float dt, GooseNavigationGrid navigationGrid) {
+<span class="nc bnc" id="L291" title="All 2 branches missed.">        if (isDispersed()) {</span>
+<span class="nc" id="L292">            return; // already gone, waiting to be removed</span>
+        }
+
+        // tick only runs when the goose isn't eating,
+        // thus eating has to start again from zero
+<span class="nc" id="L297">        eatTimer = 0.0f;</span>
+<span class="nc" id="L298">        attackTimer += dt;</span>
+        // walk animation plays faster when goose moves faster
+<span class="nc" id="L300">        walkTimer += dt * getSpeed() / 100.0f;</span>
+
+<span class="nc bnc" id="L302" title="All 2 branches missed.">        if (digestTimer &gt; 0.0f) {</span>
+<span class="nc" id="L303">            digestTimer = Math.max(0.0f, digestTimer - dt);</span>
+        }
+
+<span class="nc bnc" id="L306" title="All 4 branches missed.">        if (state != State.CHASING &amp;&amp; state != State.DISTRACTED) {</span>
+<span class="nc" id="L307">            resetPath();</span>
+        }
+
+<span class="nc" id="L310">        float oldX = getCentre().x;</span>
+<span class="nc" id="L311">        float oldY = getCentre().y;</span>
+<span class="nc bnc" id="L312" title="All 5 branches missed.">        switch (state) {</span>
+            case CHASING:
+<span class="nc" id="L314">                followTarget(target.getCentre(), dt, navigationGrid);</span>
+<span class="nc" id="L315">                break;</span>
+
+            case DISTRACTED:
+<span class="nc" id="L318">                followTarget(foodPosition, dt, navigationGrid);</span>
+<span class="nc" id="L319">                break;</span>
+
+            case FLEEING:
+<span class="nc" id="L322">                moveAwayFrom(scarePosition, getSpeed(), dt);</span>
+<span class="nc" id="L323">                stateTimer -= dt;</span>
+<span class="nc bnc" id="L324" title="All 2 branches missed.">                if (stateTimer &lt;= 0.0f) {</span>
+<span class="nc" id="L325">                    state = State.CHASING;</span>
+                }
+                break;
+
+            case LEAVING:
+<span class="nc" id="L330">                moveAwayFrom(target.getCentre(), getSpeed(), dt);</span>
+<span class="nc" id="L331">                stateTimer -= dt;</span>
+                break;
+
+        }
+<span class="nc bnc" id="L335" title="All 2 branches missed.">        if (navigationGrid != null) {</span>
+<span class="nc" id="L336">            checkMove(navigationGrid, oldX, oldY);</span>
+        }
+<span class="nc" id="L338">    }</span>
+
+    public void checkMove(GooseNavigationGrid grid, float oldX, float oldY) {
+<span class="nc" id="L341">        grid.checkMove(getCentre(), oldX, oldY);</span>
+<span class="nc" id="L342">        setCentre(getCentre());</span>
+<span class="nc" id="L343">    }</span>
+
+    public void setSpeedMultiplier(float multiplier) {
+<span class="nc" id="L346">        speedMultiplier = multiplier;</span>
+<span class="nc" id="L347">    }</span>
+
+    public float getSpeed() {
+<span class="nc bnc" id="L350" title="All 5 branches missed.">        switch (state) {</span>
+            case CHASING:
+<span class="nc" id="L352">                return CHASE_SPEED * speedMultiplier;</span>
+
+            case DISTRACTED:
+<span class="nc" id="L355">                return CHASE_SPEED * speedMultiplier;</span>
+
+            case FLEEING:
+<span class="nc" id="L358">                return FLEE_SPEED * speedMultiplier;</span>
+
+            case LEAVING:
+<span class="nc" id="L361">                return LEAVE_SPEED * speedMultiplier;</span>
+
+            default:
+<span class="nc" id="L364">                return 0.0f;</span>
+        }
+    }
+
+    // Private Helpers
+    private void resetPath() {
+<span class="nc" id="L370">        chasePath = List.of();</span>
+<span class="nc" id="L371">        nextWaypoint = 0;</span>
+<span class="nc" id="L372">        pathRetryTime = 0f;</span>
+<span class="nc" id="L373">    }</span>
+
+    private void followTarget(Vector2 goal, float dt, GooseNavigationGrid grid) {
+<span class="nc" id="L376">        Vector2 position = getCentre();</span>
+<span class="nc" id="L377">        pathRetryTime = Math.max(0f, pathRetryTime - dt);</span>
+
+        // Go straight to the target when there is a clear route.
+<span class="nc bnc" id="L380" title="All 4 branches missed.">        if (grid == null || grid.hasClearRoute(position, goal)) {</span>
+<span class="nc" id="L381">            chasePath = List.of();</span>
+<span class="nc" id="L382">            nextWaypoint = 0;</span>
+<span class="nc" id="L383">            moveTowards(goal, getSpeed(), dt);</span>
+<span class="nc" id="L384">            return;</span>
+        }
+
+<span class="nc bnc" id="L387" title="All 4 branches missed.">        if (state == State.CHASING &amp;&amp; getCollision().radius &gt; target.getCollision().radius) {</span>
+<span class="nc" id="L388">            Vector2 contact = grid.findContactPoint(position, goal, target.getCollision().radius);</span>
+<span class="nc bnc" id="L389" title="All 2 branches missed.">            if (contact != null) {</span>
+<span class="nc" id="L390">                resetPath();</span>
+<span class="nc" id="L391">                moveTowards(contact, getSpeed(), dt);</span>
+<span class="nc" id="L392">                return;</span>
+            }
+        }
+
+<span class="nc bnc" id="L396" title="All 2 branches missed.">        boolean waypointBlocked = nextWaypoint &lt; chasePath.size()</span>
+<span class="nc bnc" id="L397" title="All 2 branches missed.">                &amp;&amp; !grid.hasClearRoute(position, chasePath.get(nextWaypoint));</span>
+<span class="nc bnc" id="L398" title="All 2 branches missed.">        boolean targetMoved = lastPathGoal.dst2(goal) &gt;= PATH_REFRESH_DISTANCE * PATH_REFRESH_DISTANCE;</span>
+
+<span class="nc bnc" id="L400" title="All 2 branches missed.">        if (pathRetryTime == 0f</span>
+<span class="nc bnc" id="L401" title="All 6 branches missed.">                &amp;&amp; (nextWaypoint &gt;= chasePath.size() || waypointBlocked || targetMoved)) {</span>
+<span class="nc" id="L402">            chasePath = grid.findPath(position, goal);</span>
+<span class="nc" id="L403">            nextWaypoint = 0;</span>
+<span class="nc" id="L404">            lastPathGoal.set(goal);</span>
+            // Spread out repeat searches so the whole wave doesn't search together.
+<span class="nc" id="L406">            pathRetryTime = MathUtils.random(0.6f, 0.8f);</span>
+<span class="nc" id="L407">            waypointBlocked = false;</span>
+        }
+
+<span class="nc bnc" id="L410" title="All 4 branches missed.">        if (!waypointBlocked &amp;&amp; nextWaypoint &lt; chasePath.size()) {</span>
+<span class="nc bnc" id="L411" title="All 2 branches missed.">            if (moveTowards(chasePath.get(nextWaypoint), getSpeed(), dt)) {</span>
+<span class="nc" id="L412">                nextWaypoint++;</span>
+            }
+<span class="nc" id="L414">            return;</span>
+        }
+
+        // The wall check still runs while the goose waits for a route.
+<span class="nc" id="L418">        moveTowards(goal, getSpeed(), dt);</span>
+<span class="nc" id="L419">    }</span>
+
+    /**
+     * Move this goose to a point
+     *
+     * @param point to move toward
+     * @param speed to move with
+     * @param dt    time since last frame
+     * @return true if goose has arrived at that point
+     */
+    private boolean moveTowards(Vector2 point, float speed, float dt) {
+<span class="nc" id="L430">        float step = speed * dt;</span>
+<span class="nc" id="L431">        movement.set(point).sub(getCentre());</span>
+<span class="nc bnc" id="L432" title="All 2 branches missed.">        boolean arrives = movement.len() &lt;= step;</span>
+
+        // limit() means it stops on the point instead of walking past it
+<span class="nc" id="L435">        movement.limit(step);</span>
+<span class="nc" id="L436">        applyMovement();</span>
+<span class="nc" id="L437">        return arrives;</span>
+    }
+
+    /**
+     * Move this goose away from a point
+     *
+     * @param point to move away from
+     * @param speed to move with
+     * @param dt    time since last frame
+     */
+    private void moveAwayFrom(Vector2 point, float speed, float dt) {
+<span class="nc" id="L448">        movement.set(getCentre()).sub(point);</span>
+<span class="nc bnc" id="L449" title="All 2 branches missed.">        if (movement.isZero()) {</span>
+            // standing right on the point so any direction will do
+<span class="nc" id="L451">            movement.setToRandomDirection();</span>
+        }
+<span class="nc" id="L453">        movement.setLength(speed * dt);</span>
+<span class="nc" id="L454">        applyMovement();</span>
+<span class="nc" id="L455">    }</span>
+
+    /**
+     * Moves by the movement vector and turns the sprite to face that way.
+     */
+    private void applyMovement() {
+<span class="nc" id="L461">        moveCentre(movement);</span>
+<span class="nc bnc" id="L462" title="All 2 branches missed.">        if (!movement.isZero()) {</span>
+<span class="nc" id="L463">            getSprite().setRotation(movement.angleDeg());</span>
+        }
+<span class="nc" id="L465">    }</span>
+
+    /**
+     * Alternatve hitbox radius calculation for a
+     * {@link com.badlogic.gdx.graphics.g2d.TextureRegion}
+     *
+     * @param textureRegion
+     * @return
+     */
+    public static float hitboxRadius(TextureRegion textureRegion) {
+<span class="nc" id="L475">        return Math.min(textureRegion.getRegionWidth(), textureRegion.getRegionHeight()) * HITBOX_SCALE * 0.5f;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

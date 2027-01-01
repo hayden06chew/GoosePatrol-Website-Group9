@@ -1,0 +1,691 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Student.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">core</a> &gt; <a href="index.source.html" class="el_package">io.mapjhak.goosepatrol.entities</a> &gt; <span class="el_source">Student.java</span></div><h1>Student.java</h1><pre class="source lang-java linenums">package io.mapjhak.goosepatrol.entities;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.g2d.Animation;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.math.Rectangle;
+import com.badlogic.gdx.math.Vector2;
+
+import io.mapjhak.goosepatrol.Main;
+import io.mapjhak.goosepatrol.components.ItemType;
+import io.mapjhak.goosepatrol.components.SfxMusic;
+
+/**
+ * Student class. Stores the player character, its inventory and sanity. Handles
+ * movement, aiming and item use. Inputs are managed by
+ * {@link io.mapjhak.goosepatrol.components.StudentController}
+ */
+public class Student extends Entity {
+
+    // pixels per second at full sanity
+    private static final float BASE_SPEED = 150.0f;
+
+    // Assessment 2 extension: temporary player speed boost.
+    private static final float ENERGY_DRINK_MULTIPLIER = 1.5f;
+<span class="fc" id="L27">    private float speedBoostTimer = 0.0f;</span>
+    // Assessment 2 extension: temporary protection from geese.
+<span class="fc" id="L29">    private float protectionTimer = 0.0f;</span>
+
+    // Assessment 2 extension: temporary double shot.
+<span class="fc" id="L32">    private float doubleShotTimer = 0.0f;</span>
+
+    // Assessment 2 extension: temporary goose repellent.
+<span class="fc" id="L35">    private float repellentTimer = 0.0f;</span>
+
+    // Keep the player a little faster than a chasing goose.
+    private static final float MIN_SPEED_FACTOR = 0.7f;
+
+    private static final float ACCELERATION_RATE = 10f;
+    private static final float DECCELERATION_RATE = 25f;
+
+    // sanity works as the student's health
+    private static final float MAX_SANITY = 100.0f;
+
+    // below this the student is &quot;flustered&quot;
+    private static final float FLUSTERED_THRESHOLD = 30.0f;
+
+    // sanity lost each time a goose touches the student
+    private static final float GOOSE_CONTACT_SANITY_LOSS = 5.0f;
+
+    // short safe window after a goose touches the student, in seconds
+    private static final float STARTLED_DURATION = 1.0f;
+
+    // sprite flickers per second while startled
+    private static final float FLICKER_RATE = 10.0f;
+
+    // How many items the student can carry
+    public static final int MAX_INVENTORY_SIZE = 10;
+
+    // pixels per second
+    private static final float THROW_SPEED = 100.0f;
+
+<span class="fc" id="L64">    private static final ItemType[] STARTING_ITEMS = {</span>
+            ItemType.RUBBER_CHICKEN,
+            ItemType.TOY_GOOSE, // Assessment 2 extension.
+            ItemType.SLICE_OF_BREAD,
+            ItemType.SLICE_OF_BREAD,
+            ItemType.SLICE_OF_BREAD,
+            ItemType.SLICE_OF_BREAD,
+            ItemType.SLICE_OF_BREAD,
+            ItemType.SLICE_OF_BREAD
+    };
+
+    // visuals
+    private static final String WALK_ANIM_PATH = &quot;animations/student/walk.png&quot;;
+    private static final String THROW_ANIM_PATH = &quot;animations/student/throw.png&quot;;
+    private static final int SLICE_SIZE = 25;
+    private static final int WALK_SLICES_X = 1;
+    private static final int WALK_SLICES_Y = 12;
+    private static final int THROW_SLICES_X = 2;
+    private static final int THROW_SLICES_Y = 4;
+
+    // animation
+    private static final float WALK_FRAME_T = 0.35f;
+    private static final float THROW_FRAME_T = 0.05f;
+
+    private static Animation&lt;TextureRegion&gt; walkAnimation;
+    private static Animation&lt;TextureRegion&gt; throwAnimation;
+<span class="fc" id="L90">    private float walkTimer = 0.0f;</span>
+    // starts above the throw animation length, the student
+    // starts with walk animation and not a throw
+<span class="fc" id="L93">    private float throwTimer = WALK_FRAME_T * WALK_SLICES_X * WALK_SLICES_Y + 0.1f;</span>
+
+    // hitbox radius relative to sprite size
+    private static final float HITBOX_SCALE = 0.35f;
+
+    // regular arrays suffice as student has fixed inventory.
+<span class="fc" id="L99">    private final Item[] items = new Item[MAX_INVENTORY_SIZE];</span>
+
+<span class="fc" id="L101">    private int selectedSlot = 0;</span>
+<span class="fc" id="L102">    private int itemsUsed = 0;</span>
+
+    // how many times each item type is used
+<span class="fc" id="L105">    private final int[] itemsUsedByType = new int[ItemType.values().length];</span>
+
+    // Assessment 2 extension: tracks score-eligible item uses.
+<span class="fc" id="L108">    private final int[] rewardedItemsUsedByType = new int[ItemType.values().length];</span>
+
+<span class="fc" id="L110">    private float sanity = MAX_SANITY;</span>
+<span class="fc" id="L111">    private float startledTimer = 0.0f;</span>
+
+<span class="fc" id="L113">    private Vector2 moveVelocity = new Vector2();</span>
+<span class="fc" id="L114">    private final Vector2 moveDirection = new Vector2();</span>
+<span class="fc" id="L115">    private Rectangle movementBounds = null;</span>
+
+<span class="fc" id="L117">    private boolean flusteredCheck = false;</span>
+
+    /**
+     * Creates this student with full sanity and starting items
+     *
+     * @param spawnPoint where the student starts, copied into its centre
+     */
+    public Student(Vector2 spawnPoint) {
+<span class="fc" id="L125">        this(loadTextures(), spawnPoint);</span>
+<span class="fc" id="L126">    }</span>
+
+    /**
+     * Creates this student with an initial animation frame
+     *
+     * @param texture    to use for the student
+     * @param spawnPoint where the student starts, copied into its centre
+     */
+    private Student(TextureRegion texture, Vector2 spawnPoint) {
+<span class="fc" id="L135">        super(texture, spawnPoint.cpy(), 0.0f, hitboxRadius(texture));</span>
+
+<span class="fc bfc" id="L137" title="All 2 branches covered.">        for (ItemType type : STARTING_ITEMS) {</span>
+<span class="fc" id="L138">            addItem(new Item(type));</span>
+        }
+<span class="fc" id="L140">    }</span>
+
+    // Movement and Aiming
+    /**
+     * Sets movement direction. Normalised so diagonal movement is not faster
+     *
+     * @param pos direction to move in, (0, 0) to stop
+     */
+    public void setMoveDirection(Vector2 pos) {
+<span class="nc" id="L149">        moveDirection.set(pos);</span>
+
+        // normalise so walking diagonally is not faster than walking straight.
+<span class="nc bnc" id="L152" title="All 2 branches missed.">        if (!moveDirection.isZero()) {</span>
+<span class="nc" id="L153">            moveDirection.nor();</span>
+        }
+<span class="nc" id="L155">    }</span>
+
+    /**
+     * @return movement direction, not a copy
+     */
+    public Vector2 getMoveDirection() {
+<span class="nc" id="L161">        return moveDirection;</span>
+    }
+
+    /**
+     * Turns the student towards a point, keeping its aim if the point is very
+     * close
+     *
+     * @param aim point to face in world coordinates
+     */
+    public void aimAt(Vector2 aim) {
+        // the cursor is exactly on the student so keep the old aim.
+<span class="nc bnc" id="L172" title="All 2 branches missed.">        if (aim.epsilonEquals(getCentre(), 2.0f)) {</span>
+<span class="nc" id="L173">            return;</span>
+        }
+
+<span class="nc" id="L176">        setRotation(</span>
+<span class="nc" id="L177">                aim.cpy().sub(getCentre()).angleRad());</span>
+<span class="nc" id="L178">    }</span>
+
+    /**
+     * Sets the area the student can move within
+     *
+     * @param bounds to copy for movement, null to remove bounds
+     */
+    public void setMovementBounds(Rectangle bounds) {
+<span class="nc bnc" id="L186" title="All 2 branches missed.">        movementBounds = (bounds == null) ? null : new Rectangle(bounds);</span>
+<span class="nc" id="L187">    }</span>
+
+    /**
+     * @return movement speed in px/s, reduced when sanity is low
+     */
+    public float getCurrentSpeed() {
+<span class="nc" id="L193">        float sanityRatio = sanity / MAX_SANITY;</span>
+
+<span class="nc" id="L195">        float speed = BASE_SPEED * MathUtils.lerp(</span>
+                MIN_SPEED_FACTOR, 1.0f, sanityRatio);
+
+        // Assessment 2 extension: apply temporary speed boost.
+<span class="nc bnc" id="L199" title="All 2 branches missed.">        if (speedBoostTimer &gt; 0.0f) {</span>
+<span class="nc" id="L200">            speed *= ENERGY_DRINK_MULTIPLIER;</span>
+        }
+
+<span class="nc" id="L203">        return speed;</span>
+    }
+
+    /**
+     * Assessment 2 extension. Activates a temporary movement speed boost.
+     */
+    public void activateSpeedBoost(float duration) {
+<span class="nc" id="L210">        speedBoostTimer = duration;</span>
+<span class="nc" id="L211">    }</span>
+
+    /**
+     * Assessment 2 extension. Activates temporary protection against goose
+     * contact.
+     */
+    public void activateProtection(float duration) {
+<span class="fc" id="L218">        protectionTimer = duration;</span>
+<span class="fc" id="L219">    }</span>
+
+    public boolean isProtected() {
+<span class="fc bfc" id="L222" title="All 2 branches covered.">        return protectionTimer &gt; 0.0f;</span>
+    }
+
+    // Assessment 2 extension: activate Bread Double Shot.
+    public void activateDoubleShot(float duration) {
+<span class="nc" id="L227">        doubleShotTimer = duration;</span>
+<span class="nc" id="L228">    }</span>
+
+    public boolean isDoubleShotActive() {
+<span class="nc bnc" id="L231" title="All 2 branches missed.">        return doubleShotTimer &gt; 0.0f;</span>
+    }
+
+    // Assessment 2 extension: activate Goose Repellent.
+    public void activateRepellent(float duration) {
+<span class="nc" id="L236">        repellentTimer = duration;</span>
+<span class="nc" id="L237">    }</span>
+
+    public boolean isRepellentActive() {
+<span class="nc bnc" id="L240" title="All 2 branches missed.">        return repellentTimer &gt; 0.0f;</span>
+    }
+
+    // Assessment 2 extension: power-up durations for HUD.
+    public float getSpeedBoostTimer() {
+<span class="nc" id="L245">        return speedBoostTimer;</span>
+    }
+
+    public float getDoubleShotTimer() {
+<span class="nc" id="L249">        return doubleShotTimer;</span>
+    }
+
+    public float getRepellentTimer() {
+<span class="nc" id="L253">        return repellentTimer;</span>
+    }
+
+    public float getProtectionTimer() {
+<span class="nc" id="L257">        return protectionTimer;</span>
+    }
+
+    // Sanity
+    // getter
+    public float getSanity() {
+<span class="fc" id="L263">        return sanity;</span>
+    }
+
+    public float getMaxSanity() {
+<span class="nc" id="L267">        return MAX_SANITY;</span>
+
+    }
+
+    /**
+     * Sets sanity keeping it between 0 and the maximum
+     *
+     * @param newSanity to set
+     */
+    public void setSanity(float newSanity) {
+<span class="fc" id="L277">        sanity = MathUtils.clamp(newSanity, 0.0f, MAX_SANITY);</span>
+<span class="fc" id="L278">    }</span>
+
+    /**
+     * Changes sanity keeping it between 0 and the maximum
+     *
+     * @param deltaSanity amount to add, negative to reduce sanity
+     */
+    public void changeSanity(float deltaSanity) {
+<span class="fc" id="L286">        setSanity(sanity + deltaSanity);</span>
+<span class="fc" id="L287">    }</span>
+
+    /**
+     * @return true if sanity is below the flustered threshold
+     */
+    public boolean isFlustered() {
+<span class="nc bnc" id="L293" title="All 2 branches missed.">        return sanity &lt; FLUSTERED_THRESHOLD;</span>
+    }
+
+    /**
+     * @return true while the student is startled and ignores any more goose
+     *         contact
+     */
+    public boolean isStartled() {
+<span class="pc bpc" id="L301" title="1 of 2 branches missed.">        return startledTimer &gt; 0.0f;</span>
+    }
+
+    /**
+     * Reduces sanity on goose contact and starts a short safe window
+     *
+     * @return true if contact was handled, false if already startled
+     */
+    public boolean onGooseContact() {
+        // Assessment 2 extension: ignore contact during protection.
+<span class="pc bpc" id="L311" title="1 of 4 branches missed.">        if (isStartled() || isProtected()) {</span>
+<span class="fc" id="L312">            return false;</span>
+        }
+
+<span class="fc" id="L315">        changeSanity(-GOOSE_CONTACT_SANITY_LOSS);</span>
+<span class="fc" id="L316">        startledTimer = STARTLED_DURATION;</span>
+<span class="fc" id="L317">        return true;</span>
+    }
+
+    // Item Methods
+    /**
+     * Adds an item to the first empty slot
+     *
+     * @param item to add to the inventory
+     * @return true if added, false if item is null or inventory is full
+     */
+    public boolean addItem(Item item) {
+<span class="pc bpc" id="L328" title="1 of 2 branches missed.">        if (item == null) {</span>
+<span class="nc" id="L329">            return false;</span>
+        }
+<span class="fc bfc" id="L331" title="All 2 branches covered.">        for (int idx = 0; idx &lt; MAX_INVENTORY_SIZE; ++idx) {</span>
+<span class="fc bfc" id="L332" title="All 2 branches covered.">            if (items[idx] == null) {</span>
+<span class="fc" id="L333">                items[idx] = item;</span>
+<span class="fc" id="L334">                return true;</span>
+            }
+        }
+<span class="fc" id="L337">        return false; // every slot is full</span>
+    }
+
+    /**
+     * Gets an item from the inventory
+     *
+     * @param index of the inventory slot, starting from 0
+     * @return item in that slot, null if empty or invalid
+     */
+    public Item getItem(int index) {
+<span class="pc bpc" id="L347" title="1 of 2 branches missed.">        if (!isValidSlot(index)) {</span>
+<span class="nc" id="L348">            return null;</span>
+        }
+<span class="fc" id="L350">        return items[index];</span>
+    }
+
+    /**
+     * @return inventory array directly null for empty slots
+     */
+    public Item[] getItems() {
+<span class="fc" id="L357">        return items;</span>
+    }
+
+    /**
+     * Removes an item and shifts later items left. Moves selection back if
+     * empty
+     *
+     * @param index of the slot to remove, starting from 0. Invalid indices are
+     *              ignored
+     */
+    public void removeItem(int index) {
+<span class="pc bpc" id="L368" title="1 of 2 branches missed.">        if (!isValidSlot(index)) {</span>
+<span class="nc" id="L369">            return;</span>
+        }
+
+<span class="fc bfc" id="L372" title="All 2 branches covered.">        for (int i = index; i &lt; MAX_INVENTORY_SIZE - 1; ++i) {</span>
+<span class="fc" id="L373">            items[i] = items[i + 1];</span>
+        }
+
+<span class="fc" id="L376">        items[MAX_INVENTORY_SIZE - 1] = null;</span>
+
+        // move slot back to first slot with an item (or the first slot if there's none)
+<span class="pc bpc" id="L379" title="1 of 4 branches missed.">        while (getSelectedItem() == null &amp;&amp; selectedSlot &gt; 0) {</span>
+<span class="fc" id="L380">            selectedSlot--;</span>
+        }
+<span class="fc" id="L382">    }</span>
+
+    /**
+     * Selects an inventory slot, even if empty. Invalid indices are ignored
+     *
+     * @param index of the slot to select starting from 0
+     */
+    public void selectedSlot(int index) {
+<span class="pc bpc" id="L390" title="1 of 2 branches missed.">        if (isValidSlot(index)) {</span>
+<span class="fc" id="L391">            selectedSlot = index;</span>
+        }
+<span class="fc" id="L393">    }</span>
+
+    public int getSelectedSlot() {
+<span class="nc" id="L396">        return selectedSlot;</span>
+    }
+
+    // gets the item selected by the player.
+    public Item getSelectedItem() {
+<span class="fc" id="L401">        return getItem(selectedSlot);</span>
+    }
+
+    /**
+     * @return total number of items thrown or consumed
+     */
+    public int getItemsUsed() {
+<span class="fc" id="L408">        return itemsUsed;</span>
+    }
+
+    /**
+     * @param type of item to count, must not be null
+     * @return number of that item type thrown or consumed
+     */
+    public int getItemsUsed(ItemType type) {
+<span class="fc" id="L416">        return itemsUsedByType[type.ordinal()];</span>
+    }
+
+    /**
+     * Assessment 2 extension: records an item for scoring only on its first
+     * use.
+     */
+    private void recordRewardedItemUse(Item item) {
+<span class="pc bpc" id="L424" title="1 of 2 branches missed.">        if (!item.usageRewarded) {</span>
+<span class="fc" id="L425">            item.usageRewarded = true;</span>
+<span class="fc" id="L426">            rewardedItemsUsedByType[item.data.type.ordinal()]++;</span>
+        }
+<span class="fc" id="L428">    }</span>
+
+    /**
+     * Returns the number of score-eligible uses of an item type.
+     */
+    public int getRewardedItemsUsed(ItemType type) {
+<span class="nc" id="L434">        return rewardedItemsUsedByType[type.ordinal()];</span>
+    }
+
+    /**
+     * Calculates where the selected projectile would land, it ignores
+     * collisions
+     *
+     * @param out to store the landing point, unchanged if it cannot be
+     *            calculated
+     * @return true if the selected item is a projectile and the point was
+     *         calculated
+     */
+    public boolean getLandingPoint(Vector2 out) {
+<span class="nc" id="L447">        Item item = getSelectedItem();</span>
+<span class="nc bnc" id="L448" title="All 4 branches missed.">        if (item == null || !item.data.isProjectile) {</span>
+<span class="nc" id="L449">            return false;</span>
+        }
+
+        // the item flies at THROW_SPEED until its lifetime runs out, that is where it
+        // lands
+<span class="nc" id="L454">        float distance = THROW_SPEED * item.data.projectileLifetime;</span>
+<span class="nc" id="L455">        out.set(MathUtils.cos(getRotation()), MathUtils.sin(getRotation()));</span>
+<span class="nc" id="L456">        out.scl(distance).add(getCentre());</span>
+<span class="nc" id="L457">        return true;</span>
+    }
+
+    /**
+     * Throws the selected item in the aim direction and removes it from
+     * inventory. Updates use counts, starts the throw animation and plays a
+     * sound
+     *
+     * @return projectile if thrown, null if the slot is empty or item cannot be
+     *         thrown
+     */
+    public Projectile throwSelectedItem() {
+<span class="nc" id="L469">        Item item = getSelectedItem();</span>
+<span class="nc bnc" id="L470" title="All 4 branches missed.">        if (item == null || !item.data.isProjectile) {</span>
+<span class="nc" id="L471">            return null;</span>
+        }
+
+        // reset animation timers
+<span class="nc" id="L475">        throwTimer = 0.0f;</span>
+<span class="nc" id="L476">        walkTimer = 0.0f;</span>
+
+        // inventory items sit at (0, 0) move it to the student first,
+        // because Projectile copies its start position from the item.
+        // cpy() makes sure the projectile never moves the student.
+<span class="nc" id="L481">        item.setCentre(getCentre().cpy());</span>
+<span class="nc" id="L482">        item.setRotation(getRotation());</span>
+
+<span class="nc" id="L484">        Projectile projectile = item.toProjectile(this, THROW_SPEED);</span>
+<span class="nc" id="L485">        removeItem(selectedSlot);</span>
+<span class="nc" id="L486">        itemsUsed++;</span>
+<span class="nc" id="L487">        itemsUsedByType[item.data.type.ordinal()]++;</span>
+<span class="nc" id="L488">        recordRewardedItemUse(item);</span>
+<span class="nc" id="L489">        SfxMusic.itemThrow.play(0.3f * SfxMusic.getSfxVolume());</span>
+<span class="nc" id="L490">        return projectile;</span>
+    }
+
+    /**
+     * Uses the selected item for its sanity gain and removes it from inventory.
+     * Updates use counts and plays a sound
+     *
+     * @return true if an item was consumed
+     */
+    public boolean consumeSelectedItem() {
+<span class="fc" id="L500">        Item item = getSelectedItem();</span>
+<span class="pc bpc" id="L501" title="1 of 4 branches missed.">        if (item == null || !item.data.isConsumable) {</span>
+<span class="fc" id="L502">            return false;</span>
+        }
+
+<span class="fc" id="L505">        changeSanity(item.data.sanityGain);</span>
+        // Assessment 2 extension: activate collectible power-ups.
+<span class="pc bpc" id="L507" title="1 of 2 branches missed.">        if (item.data.type == ItemType.SPEED_BOOST) {</span>
+<span class="nc" id="L508">            activateSpeedBoost(15.0f);</span>
+<span class="pc bpc" id="L509" title="1 of 2 branches missed.">        } else if (item.data.type == ItemType.IMMUNITY) {</span>
+<span class="nc" id="L510">            activateProtection(15.0f);</span>
+<span class="pc bpc" id="L511" title="1 of 2 branches missed.">        } else if (item.data.type == ItemType.BREAD_DOUBLE_SHOT) {</span>
+<span class="nc" id="L512">            activateDoubleShot(15.0f);</span>
+<span class="pc bpc" id="L513" title="1 of 2 branches missed.">        } else if (item.data.type == ItemType.GOOSE_REPELLENT) {</span>
+<span class="nc" id="L514">            activateRepellent(10.0f);</span>
+        }
+
+<span class="fc" id="L517">        removeItem(selectedSlot);</span>
+<span class="fc" id="L518">        itemsUsed++;</span>
+<span class="fc" id="L519">        itemsUsedByType[item.data.type.ordinal()]++;</span>
+
+        // Assessment 2 extension: record score-eligible item usage.
+<span class="fc" id="L522">        recordRewardedItemUse(item);</span>
+
+<span class="fc" id="L524">        SfxMusic.studentConsume.play(0.5f * SfxMusic.getSfxVolume());</span>
+<span class="fc" id="L525">        return true;</span>
+    }
+
+    /**
+     * Moves the student and updates timers, animations and appearance. Plays a
+     * sound when the student becomes flustered
+     *
+     * @param dt time since last frame in seconds
+     * @see io.mapjhak.goosepatrol.entities.Entity#tick(float)
+     */
+    @Override
+    public void tick(float dt) {
+<span class="nc bnc" id="L537" title="All 2 branches missed.">        if (startledTimer &gt; 0.0f) {</span>
+<span class="nc" id="L538">            startledTimer = Math.max(0.0f, startledTimer - dt);</span>
+        }
+
+        // Assessment 2 extension: update speed boost duration.
+<span class="nc bnc" id="L542" title="All 2 branches missed.">        if (speedBoostTimer &gt; 0.0f) {</span>
+<span class="nc" id="L543">            speedBoostTimer = Math.max(0.0f, speedBoostTimer - dt);</span>
+        }
+
+        // Assessment 2 extension: update protection duration.
+<span class="nc bnc" id="L547" title="All 2 branches missed.">        if (protectionTimer &gt; 0.0f) {</span>
+<span class="nc" id="L548">            protectionTimer = Math.max(0.0f, protectionTimer - dt);</span>
+        }
+
+        // Assessment 2 extension: update double shot duration.
+<span class="nc bnc" id="L552" title="All 2 branches missed.">        if (doubleShotTimer &gt; 0.0f) {</span>
+<span class="nc" id="L553">            doubleShotTimer = Math.max(0.0f, doubleShotTimer - dt);</span>
+        }
+
+        // Assessment 2 extension: update repellent duration.
+<span class="nc bnc" id="L557" title="All 2 branches missed.">        if (repellentTimer &gt; 0.0f) {</span>
+<span class="nc" id="L558">            repellentTimer = Math.max(0.0f, repellentTimer - dt);</span>
+        }
+
+<span class="nc" id="L561">        Vector2 targetVelocity = new Vector2(moveDirection).scl(getCurrentSpeed());</span>
+
+        // the student stops faster than they speed up,
+        // which makes stopping feel sharp
+<span class="nc bnc" id="L565" title="All 2 branches missed.">        float frictionRate = moveDirection.isZero() ? DECCELERATION_RATE : ACCELERATION_RATE;</span>
+
+<span class="nc" id="L567">        moveVelocity.lerp(targetVelocity, Math.min(1.0f, frictionRate * dt));</span>
+
+        // usually the convention is to use Vector2 for positions
+        // But in this case the code is much cleaner by just using two floats.
+<span class="nc" id="L571">        float newX = getCentre().x + moveVelocity.x * dt;</span>
+<span class="nc" id="L572">        float newY = getCentre().y + moveVelocity.y * dt;</span>
+
+<span class="nc bnc" id="L574" title="All 2 branches missed.">        if (movementBounds != null) {</span>
+            // clamp with the radius so the whole hitbox stays inside.
+<span class="nc" id="L576">            float radius = getCollision().radius;</span>
+<span class="nc" id="L577">            newX = MathUtils.clamp(newX, movementBounds.x + radius, movementBounds.x + movementBounds.width - radius);</span>
+<span class="nc" id="L578">            newY = MathUtils.clamp(newY, movementBounds.y + radius, movementBounds.y + movementBounds.height - radius);</span>
+        }
+
+<span class="nc" id="L581">        setCentre(new Vector2(newX, newY));</span>
+
+<span class="nc bnc" id="L583" title="All 2 branches missed.">        if (!moveVelocity.isZero(0.01f)) {</span>
+            // walk animation plays faster when the student moves faster
+<span class="nc" id="L585">            walkTimer += moveVelocity.len() / 20.0f * dt;</span>
+        } else {
+<span class="nc" id="L587">            walkTimer = 0.0f;</span>
+        }
+<span class="nc" id="L589">        throwTimer += dt;</span>
+
+<span class="nc" id="L591">        updateAppearance();</span>
+
+        // play the fluster sound only once, at the moment the student becomes flustered
+<span class="nc" id="L594">        boolean flustered = isFlustered();</span>
+<span class="nc bnc" id="L595" title="All 4 branches missed.">        if (flustered &amp;&amp; !flusteredCheck) {</span>
+<span class="nc" id="L596">            SfxMusic.studentFluster.play(0.5f * SfxMusic.getSfxVolume());</span>
+        }
+<span class="nc" id="L598">        flusteredCheck = flustered;</span>
+<span class="nc" id="L599">    }</span>
+
+    // private helpers.
+    /**
+     * @param index of the slot to check
+     * @return true if the index is within the inventory even if the slot is
+     *         empty
+     */
+    private boolean isValidSlot(int index) {
+<span class="pc bpc" id="L608" title="2 of 4 branches missed.">        return index &gt;= 0 &amp;&amp; index &lt; MAX_INVENTORY_SIZE;</span>
+    }
+
+    /**
+     * Updates animation tints the student red when flustered and flickers when
+     * startled
+     */
+    private void updateAppearance() {
+<span class="nc" id="L616">        float green = 1.0f;</span>
+<span class="nc" id="L617">        float blue = 1.0f;</span>
+<span class="nc" id="L618">        float alpha = 1.0f;</span>
+
+<span class="nc bnc" id="L620" title="All 2 branches missed.">        if (isFlustered()) {</span>
+            // red tint when sanity is low.
+<span class="nc" id="L622">            green = 0.55f;</span>
+<span class="nc" id="L623">            blue = 0.55f;</span>
+        }
+<span class="nc bnc" id="L625" title="All 2 branches missed.">        if (isStartled()) {</span>
+            // flicker on and off while the safe window lasts.
+<span class="nc bnc" id="L627" title="All 2 branches missed.">            boolean faded = ((int) (startledTimer * FLICKER_RATE)) % 2 == 0;</span>
+<span class="nc bnc" id="L628" title="All 2 branches missed.">            alpha = faded ? 0.35f : 1.0f;</span>
+        }
+
+        // if throwTimer &gt; total throw time, do a walk animation
+<span class="nc bnc" id="L632" title="All 2 branches missed.">        if (throwTimer &gt; THROW_FRAME_T * THROW_SLICES_X * THROW_SLICES_Y) {</span>
+<span class="nc" id="L633">            getSprite().setRegion(</span>
+<span class="nc" id="L634">                    walkAnimation.getKeyFrame(walkTimer, true));</span>
+        } else {
+<span class="nc" id="L636">            getSprite().setRegion(</span>
+<span class="nc" id="L637">                    throwAnimation.getKeyFrame(throwTimer, false));</span>
+        }
+
+<span class="nc" id="L640">        getSprite().setColor(1.0f, green, blue, alpha);</span>
+<span class="nc" id="L641">    }</span>
+
+    /**
+     * Loads the walking and throwing animations
+     *
+     * @return first walking frame for the student sprite
+     */
+    private static TextureRegion loadTextures() {
+<span class="fc bfc" id="L649" title="All 2 branches covered.">        if (walkAnimation != null) {</span>
+<span class="fc" id="L650">            return walkAnimation.getKeyFrame(0f);</span>
+        }
+        // load sheet textures
+<span class="fc" id="L653">        Texture walkSheet = Main.keepUntilExit(new Texture(Gdx.files.internal(WALK_ANIM_PATH)));</span>
+<span class="fc" id="L654">        Texture throwSheet = Main.keepUntilExit(new Texture(Gdx.files.internal(THROW_ANIM_PATH)));</span>
+
+        // split sheet into slices
+<span class="fc" id="L657">        TextureRegion[][] walkSlices = TextureRegion.split(walkSheet, SLICE_SIZE, SLICE_SIZE);</span>
+<span class="fc" id="L658">        TextureRegion[][] throwSlices = TextureRegion.split(throwSheet, SLICE_SIZE, SLICE_SIZE);</span>
+
+        // flatten two-dimensional slice arrays into one-dimensional frame arrays
+<span class="fc" id="L661">        TextureRegion[] walkFrames = new TextureRegion[WALK_SLICES_X * WALK_SLICES_Y];</span>
+<span class="fc" id="L662">        TextureRegion[] throwFrames = new TextureRegion[THROW_SLICES_X * THROW_SLICES_Y];</span>
+
+<span class="fc bfc" id="L664" title="All 2 branches covered.">        for (int i = 0; i &lt; WALK_SLICES_X * WALK_SLICES_Y; i++) {</span>
+<span class="fc" id="L665">            walkFrames[i] = walkSlices[i / WALK_SLICES_X][i % WALK_SLICES_X];</span>
+        }
+
+<span class="fc bfc" id="L668" title="All 2 branches covered.">        for (int i = 0; i &lt; THROW_SLICES_X * THROW_SLICES_Y; i++) {</span>
+<span class="fc" id="L669">            throwFrames[i] = throwSlices[i / THROW_SLICES_X][i % THROW_SLICES_X];</span>
+        }
+
+        // create animations
+<span class="fc" id="L673">        walkAnimation = new Animation&lt;TextureRegion&gt;(WALK_FRAME_T, walkFrames);</span>
+<span class="fc" id="L674">        throwAnimation = new Animation&lt;TextureRegion&gt;(THROW_FRAME_T, throwFrames);</span>
+
+<span class="fc" id="L676">        return walkAnimation.getKeyFrame(0.0f);</span>
+    }
+
+    /**
+     * Alternative hitbox radius calculation for animations tehy are stored as
+     * {@link com.badlogic.gdx.graphics.g2d.TextureRegion}
+     *
+     * @param textureRegion to calculate the radius from
+     * @return radius scaled down from half the shorter frame dimension
+     */
+    private static float hitboxRadius(TextureRegion textureRegion) {
+<span class="fc" id="L687">        return Math.min(textureRegion.getRegionWidth(), textureRegion.getRegionHeight()) * HITBOX_SCALE * 0.5f;</span>
+    }
+
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

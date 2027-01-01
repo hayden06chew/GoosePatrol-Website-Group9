@@ -1,0 +1,405 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GameMap.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">core</a> &gt; <a href="index.source.html" class="el_package">io.mapjhak.goosepatrol.components</a> &gt; <span class="el_source">GameMap.java</span></div><h1>GameMap.java</h1><pre class="source lang-java linenums">package io.mapjhak.goosepatrol.components;
+
+import com.badlogic.gdx.graphics.OrthographicCamera;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.maps.MapLayer;
+import com.badlogic.gdx.maps.MapObject;
+import com.badlogic.gdx.maps.objects.RectangleMapObject;
+import com.badlogic.gdx.maps.tiled.TiledMap;
+import com.badlogic.gdx.maps.tiled.TmxMapLoader;
+import com.badlogic.gdx.maps.tiled.renderers.OrthogonalTiledMapRenderer;
+import com.badlogic.gdx.math.Circle;
+import com.badlogic.gdx.math.Intersector;
+import com.badlogic.gdx.math.Rectangle;
+import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.utils.Array;
+
+/**
+ * GameMap manages the tile map, detects collisions checks for
+ * {@link com.badlogic.gdx.math.Circle}s, holds collision information via an
+ * array of {@link com.badlogic.gdx.math.Rectangle}s, and decides were the
+ * {@link io.mapjhak.goosepatrol.entities.Student} appears at spawn
+ */
+public class GameMap {
+
+    /**
+     * Global scaling factor for the tilemap
+     */
+    public static final float UNIT_SCALE = 1f;
+
+    private TiledMap tiledMap;
+    private OrthogonalTiledMapRenderer mapRenderer;
+
+    /**
+     * Layers drawn before the characters.
+     */
+    private int[] backgroundLayerIndices;
+
+    /**
+     * Layers drawn over the characters.
+     */
+<span class="pc" id="L41">    private int[] foregroundLayerIndices = new int[0];</span>
+
+    /**
+     * The bounds of the map
+     */
+    private Rectangle bounds;
+    private Vector2 playerSpawn;
+
+    /**
+     * An array, where each element is a rectangle that takes good
+     */
+<span class="pc" id="L52">    private Array&lt;Rectangle&gt; obstacles = new Array&lt;&gt;();</span>
+
+    /**
+     * GameMap constructor that creates a tilemap and collision boxes from a
+     * tile map file.
+     *
+     * @param fileName the file where the tilemap is stored, given as an
+     * internal name
+     * @param batch used to create the tilemap renderer
+     */
+<span class="nc" id="L62">    public GameMap(String fileName, SpriteBatch batch) {</span>
+<span class="nc" id="L63">        tiledMap = new TmxMapLoader().load(fileName);</span>
+<span class="nc" id="L64">        mapRenderer = new OrthogonalTiledMapRenderer(tiledMap, UNIT_SCALE, batch);</span>
+
+        // Find the map layers once when the map loads.
+<span class="nc" id="L67">        prepareRenderLayers();</span>
+
+        // Map size in pixels is the number of tiles times the tile size
+<span class="nc" id="L70">        int width = tiledMap.getProperties().get(&quot;width&quot;, 0, Integer.class);</span>
+<span class="nc" id="L71">        int height = tiledMap.getProperties().get(&quot;height&quot;, 0, Integer.class);</span>
+<span class="nc" id="L72">        int tileWidth = tiledMap.getProperties().get(&quot;tilewidth&quot;, 0, Integer.class);</span>
+<span class="nc" id="L73">        int tileHeight = tiledMap.getProperties().get(&quot;tileheight&quot;, 0, Integer.class);</span>
+<span class="nc" id="L74">        bounds = new Rectangle(0, 0, width * tileWidth * UNIT_SCALE, height * tileHeight * UNIT_SCALE);</span>
+<span class="nc" id="L75">        playerSpawn = new Vector2(tileWidth * UNIT_SCALE, tileHeight * UNIT_SCALE);</span>
+        // Walls are the rectangles drawn on the &quot;collision&quot; layer in tiled
+<span class="nc" id="L77">        MapLayer layer = tiledMap.getLayers().get(&quot;collision&quot;);</span>
+<span class="nc bnc" id="L78" title="All 2 branches missed.">        if (layer != null) {</span>
+<span class="nc bnc" id="L79" title="All 2 branches missed.">            for (MapObject mapObject : layer.getObjects()) {</span>
+<span class="nc bnc" id="L80" title="All 2 branches missed.">                if (mapObject instanceof RectangleMapObject) {</span>
+<span class="nc" id="L81">                    Rectangle rectangle = ((RectangleMapObject) mapObject).getRectangle();</span>
+<span class="nc" id="L82">                    float rectX = rectangle.x;</span>
+<span class="nc" id="L83">                    float rectY = rectangle.y;</span>
+<span class="nc" id="L84">                    float rectW = rectangle.width;</span>
+<span class="nc" id="L85">                    float rectH = rectangle.height;</span>
+
+                    // Scale the rectangle from Tiled units to world units
+<span class="nc" id="L88">                    float boxX = rectX * UNIT_SCALE;</span>
+<span class="nc" id="L89">                    float boxY = rectY * UNIT_SCALE;</span>
+<span class="nc" id="L90">                    float boxW = rectW * UNIT_SCALE;</span>
+<span class="nc" id="L91">                    float boxH = rectH * UNIT_SCALE;</span>
+
+<span class="nc" id="L93">                    Rectangle obstacle = new Rectangle();</span>
+<span class="nc" id="L94">                    obstacle.set(boxX, boxY, boxW, boxH);</span>
+<span class="nc" id="L95">                    obstacles.add(obstacle);</span>
+                }
+<span class="nc" id="L97">            }</span>
+        }
+<span class="nc" id="L99">    }</span>
+
+    /**
+     * Assessment 2 extension: creates an in-memory map for headless collision
+     * and navigation testing.
+     */
+<span class="fc" id="L105">    GameMap(float width, float height, Rectangle... walls) {</span>
+<span class="fc" id="L106">        tiledMap = new TiledMap();</span>
+<span class="fc" id="L107">        bounds = new Rectangle(0f, 0f, width, height);</span>
+<span class="fc" id="L108">        playerSpawn = new Vector2(16f, 16f);</span>
+
+<span class="fc bfc" id="L110" title="All 2 branches covered.">        for (Rectangle wall : walls) {</span>
+<span class="fc" id="L111">            obstacles.add(new Rectangle(wall));</span>
+        }
+<span class="fc" id="L113">    }</span>
+
+    /**
+     * Finds which layers go behind and in front of the characters.
+     */
+    private void prepareRenderLayers() {
+<span class="nc" id="L119">        MapLayer foregroundLayer = tiledMap.getLayers().get(&quot;Foreground&quot;);</span>
+
+        // If the map has no Foreground layer, draw all its layers normally.
+<span class="nc bnc" id="L122" title="All 2 branches missed.">        if (foregroundLayer == null) {</span>
+<span class="nc" id="L123">            backgroundLayerIndices = null;</span>
+<span class="nc" id="L124">            foregroundLayerIndices = new int[0];</span>
+<span class="nc" id="L125">            return;</span>
+        }
+
+<span class="nc" id="L128">        int foregroundIndex = tiledMap.getLayers().getIndex(foregroundLayer);</span>
+<span class="nc" id="L129">        int layerCount = tiledMap.getLayers().getCount();</span>
+
+        // If the layer index is invalid, draw all map layers normally.
+<span class="nc bnc" id="L132" title="All 2 branches missed.">        if (foregroundIndex &lt; 0) {</span>
+<span class="nc" id="L133">            backgroundLayerIndices = null;</span>
+<span class="nc" id="L134">            foregroundLayerIndices = new int[0];</span>
+<span class="nc" id="L135">            return;</span>
+        }
+
+<span class="nc" id="L138">        backgroundLayerIndices = new int[layerCount - 1];</span>
+<span class="nc" id="L139">        int backgroundPosition = 0;</span>
+
+        // Save every layer except Foreground to draw behind the characters.
+<span class="nc bnc" id="L142" title="All 2 branches missed.">        for (int i = 0; i &lt; layerCount; i++) {</span>
+<span class="nc bnc" id="L143" title="All 2 branches missed.">            if (i != foregroundIndex) {</span>
+<span class="nc" id="L144">                backgroundLayerIndices[backgroundPosition] = i;</span>
+<span class="nc" id="L145">                backgroundPosition++;</span>
+            }
+        }
+
+<span class="nc" id="L149">        foregroundLayerIndices = new int[]{foregroundIndex};</span>
+<span class="nc" id="L150">    }</span>
+
+    /**
+     * Renders map layers that appear behind the characters.
+     *
+     * @param camera the camera to be used for rendering
+     */
+    public void render(OrthographicCamera camera) {
+<span class="nc bnc" id="L158" title="All 4 branches missed.">        if (tiledMap == null || mapRenderer == null) {</span>
+<span class="nc" id="L159">            return;</span>
+        }
+
+<span class="nc" id="L162">        mapRenderer.setView(camera);</span>
+
+<span class="nc bnc" id="L164" title="All 2 branches missed.">        if (backgroundLayerIndices == null) {</span>
+            // Maps without a Foreground layer are drawn all at once.
+<span class="nc" id="L166">            mapRenderer.render();</span>
+        } else {
+<span class="nc" id="L168">            mapRenderer.render(backgroundLayerIndices);</span>
+        }
+<span class="nc" id="L170">    }</span>
+
+    /**
+     * Renders the Foreground layer over the characters.
+     *
+     * @param camera the camera to be used for rendering
+     */
+    public void renderForeground(OrthographicCamera camera) {
+<span class="nc bnc" id="L178" title="All 6 branches missed.">        if (tiledMap == null</span>
+                || mapRenderer == null
+                || foregroundLayerIndices.length == 0) {
+<span class="nc" id="L181">            return;</span>
+        }
+
+<span class="nc" id="L184">        mapRenderer.setView(camera);</span>
+<span class="nc" id="L185">        mapRenderer.render(foregroundLayerIndices);</span>
+<span class="nc" id="L186">    }</span>
+
+    /**
+     * @return the bounds width
+     */
+    public float getWidth() {
+<span class="fc" id="L192">        return bounds.width;</span>
+    }
+
+    /**
+     * @return the bounds height
+     */
+    public float getHeight() {
+<span class="fc" id="L199">        return bounds.height;</span>
+    }
+
+    /**
+     * @return The {@link com.badlogic.gdx.utils.Array} of
+     * {@link com.badlogic.gdx.math.Rectangle}s used as obstacles.
+     */
+    public Array&lt;Rectangle&gt; getWalls() {
+<span class="nc" id="L207">        return obstacles;</span>
+    }
+
+    /**
+     * @return The location where the student spawns
+     */
+    public Vector2 getPlayerSpawn() {
+<span class="nc" id="L214">        return playerSpawn;</span>
+    }
+
+    /**
+     * Assessment 2 extension. Reads the designated player spawn from the
+     * selected map. Preserves the inherited spawn location as a fallback.
+     */
+    public Vector2 getPlayerSpawn(Vector2 fallback) {
+<span class="nc" id="L222">        MapLayer layer = tiledMap.getLayers().get(&quot;gameplay&quot;);</span>
+
+<span class="nc bnc" id="L224" title="All 2 branches missed.">        if (layer != null) {</span>
+<span class="nc" id="L225">            MapObject spawn = layer.getObjects().get(&quot;player_spawn&quot;);</span>
+
+<span class="nc bnc" id="L227" title="All 2 branches missed.">            if (spawn != null) {</span>
+<span class="nc" id="L228">                Float x = spawn.getProperties().get(&quot;x&quot;, Float.class);</span>
+<span class="nc" id="L229">                Float y = spawn.getProperties().get(&quot;y&quot;, Float.class);</span>
+
+<span class="nc bnc" id="L231" title="All 4 branches missed.">                if (x != null &amp;&amp; y != null) {</span>
+<span class="nc" id="L232">                    return new Vector2(</span>
+<span class="nc" id="L233">                            x * UNIT_SCALE,</span>
+<span class="nc" id="L234">                            y * UNIT_SCALE);</span>
+                }
+            }
+        }
+
+<span class="nc" id="L239">        return fallback.cpy();</span>
+    }
+
+    /**
+     * @param hitbox the collision shape to check against
+     * @return true if hitbox was within bounds
+     */
+    public boolean isWithinBounds(Circle hitbox) {
+<span class="fc" id="L247">        return bounds.contains(hitbox);</span>
+    }
+
+    /**
+     * @param hitbox the collision shape to check against.
+     * @return true if the whole hitbox fits in open space
+     */
+    // Returns true if the hitbox is inside the map and not touching any wall
+    public boolean isValidPosition(Circle hitbox) {
+
+        // is the hitbox outside the map?
+<span class="fc bfc" id="L258" title="All 2 branches covered.">        if (!isWithinBounds(hitbox)) {</span>
+<span class="fc" id="L259">            return false;</span>
+        }
+
+        // check if any obstacle intersects the hitbox?
+<span class="fc bfc" id="L263" title="All 2 branches covered.">        for (Rectangle obstacle : obstacles) {</span>
+<span class="fc bfc" id="L264" title="All 2 branches covered.">            if (Intersector.overlaps(hitbox, obstacle)) {</span>
+<span class="fc" id="L265">                return false;</span>
+            }
+<span class="fc" id="L267">        }</span>
+
+<span class="fc" id="L269">        return true;</span>
+    }
+
+    public boolean hasLineOfSight(Vector2 start, Vector2 end) {
+<span class="fc" id="L273">        return isRouteClear(start.x, start.y, end.x, end.y, 0f);</span>
+    }
+
+    // Check the whole trip, including narrow walls between the two points.
+    public boolean isRouteClear(float x, float y, float endX, float endY, float radius) {
+<span class="fc" id="L278">        float left = Math.min(x, endX) - radius;</span>
+<span class="fc" id="L279">        float right = Math.max(x, endX) + radius;</span>
+<span class="fc" id="L280">        float bottom = Math.min(y, endY) - radius;</span>
+<span class="fc" id="L281">        float top = Math.max(y, endY) + radius;</span>
+<span class="pc bpc" id="L282" title="4 of 8 branches missed.">        if (left &lt; 0 || bottom &lt; 0 || right &gt; bounds.width || top &gt; bounds.height) {</span>
+<span class="nc" id="L283">            return false;</span>
+        }
+
+<span class="fc bfc" id="L286" title="All 2 branches covered.">        for (Rectangle wall : obstacles) {</span>
+<span class="fc" id="L287">            float maxX = wall.x + wall.width;</span>
+<span class="fc" id="L288">            float maxY = wall.y + wall.height;</span>
+<span class="fc bfc" id="L289" title="All 8 branches covered.">            if (right &lt; wall.x || left &gt; maxX || top &lt; wall.y || bottom &gt; maxY) {</span>
+<span class="fc" id="L290">                continue;</span>
+            }
+<span class="pc bpc" id="L292" title="1 of 2 branches missed.">            if (Intersector.intersectSegmentRectangle(x, y, endX, endY, wall)) {</span>
+<span class="fc" id="L293">                return false;</span>
+            }
+            // A round hitbox can brush a corner without crossing the wall.
+<span class="nc bnc" id="L296" title="All 6 branches missed.">            if (radius &gt; 0 &amp;&amp; (touchesWall(x, y, radius, wall) || touchesWall(endX, endY, radius, wall)</span>
+<span class="nc bnc" id="L297" title="All 2 branches missed.">                    || Intersector.distanceSegmentPoint(x, y, endX, endY, wall.x, wall.y) &lt; radius</span>
+<span class="nc bnc" id="L298" title="All 2 branches missed.">                    || Intersector.distanceSegmentPoint(x, y, endX, endY, maxX, wall.y) &lt; radius</span>
+<span class="nc bnc" id="L299" title="All 2 branches missed.">                    || Intersector.distanceSegmentPoint(x, y, endX, endY, wall.x, maxY) &lt; radius</span>
+<span class="nc bnc" id="L300" title="All 2 branches missed.">                    || Intersector.distanceSegmentPoint(x, y, endX, endY, maxX, maxY) &lt; radius)) {</span>
+<span class="nc" id="L301">                return false;</span>
+            }
+<span class="nc" id="L303">        }</span>
+<span class="fc" id="L304">        return true;</span>
+    }
+
+    private boolean touchesWall(float x, float y, float radius, Rectangle wall) {
+<span class="nc" id="L308">        float dx = Math.max(0, Math.max(wall.x - x, x - wall.x - wall.width));</span>
+<span class="nc" id="L309">        float dy = Math.max(0, Math.max(wall.y - y, y - wall.y - wall.height));</span>
+<span class="nc bnc" id="L310" title="All 2 branches missed.">        return dx * dx + dy * dy &lt; radius * radius;</span>
+    }
+
+    // Stop a throw on the last clear spot before a wall or the map edge.
+    public float clearFraction(Vector2 start, Vector2 end, float radius) {
+<span class="nc bnc" id="L315" title="All 2 branches missed.">        if (isRouteClear(start.x, start.y, end.x, end.y, radius)) {</span>
+<span class="nc" id="L316">            return 1f;</span>
+        }
+<span class="nc" id="L318">        float low = 0f;</span>
+<span class="nc" id="L319">        float high = 1f;</span>
+<span class="nc bnc" id="L320" title="All 2 branches missed.">        for (int i = 0; i &lt; 12; i++) {</span>
+<span class="nc" id="L321">            float mid = (low + high) / 2f;</span>
+<span class="nc bnc" id="L322" title="All 2 branches missed.">            if (isRouteClear(start.x, start.y, start.x + (end.x - start.x) * mid,</span>
+                    start.y + (end.y - start.y) * mid, radius)) {
+<span class="nc" id="L324">                low = mid;</span>
+            } else {
+<span class="nc" id="L326">                high = mid;</span>
+            }
+        }
+<span class="nc" id="L329">        return low;</span>
+    }
+
+    /**
+     * @return TiledMap
+     */
+    public TiledMap getTiledMap() {
+<span class="nc" id="L336">        return tiledMap;</span>
+    }
+
+    /**
+     * Assessment 2 extension. Loads goose spawning points from the gameplay
+     * layer.
+     */
+    public Array&lt;Vector2&gt; getGooseSpawnPoints() {
+<span class="nc" id="L344">        Array&lt;Vector2&gt; spawnPoints = new Array&lt;&gt;();</span>
+
+<span class="nc" id="L346">        MapLayer layer = tiledMap.getLayers().get(&quot;gameplay&quot;);</span>
+
+<span class="nc bnc" id="L348" title="All 2 branches missed.">        if (layer != null) {</span>
+<span class="nc bnc" id="L349" title="All 2 branches missed.">            for (MapObject object : layer.getObjects()) {</span>
+<span class="nc bnc" id="L350" title="All 2 branches missed.">                if (object.getName() != null</span>
+<span class="nc bnc" id="L351" title="All 2 branches missed.">                        &amp;&amp; object.getName().startsWith(&quot;goose_spawn_&quot;)) {</span>
+
+<span class="nc" id="L353">                    Float x = object.getProperties().get(&quot;x&quot;, Float.class);</span>
+<span class="nc" id="L354">                    Float y = object.getProperties().get(&quot;y&quot;, Float.class);</span>
+
+<span class="nc bnc" id="L356" title="All 4 branches missed.">                    if (x != null &amp;&amp; y != null) {</span>
+<span class="nc" id="L357">                        spawnPoints.add(new Vector2(</span>
+<span class="nc" id="L358">                                x * UNIT_SCALE,</span>
+<span class="nc" id="L359">                                y * UNIT_SCALE));</span>
+                    }
+                }
+<span class="nc" id="L362">            }</span>
+        }
+
+<span class="nc" id="L365">        return spawnPoints;</span>
+    }
+
+    /**
+     * Assessment 2 extension. Loads a hidden event area from the gameplay
+     * layer. Uses the original area if no map object is defined.
+     */
+    public Rectangle getEventArea(String name, Rectangle fallback) {
+<span class="nc" id="L373">        MapLayer layer = tiledMap.getLayers().get(&quot;gameplay&quot;);</span>
+
+<span class="nc bnc" id="L375" title="All 2 branches missed.">        if (layer != null) {</span>
+<span class="nc" id="L376">            MapObject object = layer.getObjects().get(name);</span>
+
+<span class="nc bnc" id="L378" title="All 2 branches missed.">            if (object instanceof RectangleMapObject) {</span>
+<span class="nc" id="L379">                Rectangle area = ((RectangleMapObject) object).getRectangle();</span>
+
+<span class="nc" id="L381">                return new Rectangle(</span>
+                        area.x * UNIT_SCALE,
+                        area.y * UNIT_SCALE,
+                        area.width * UNIT_SCALE,
+                        area.height * UNIT_SCALE);
+            }
+        }
+
+<span class="nc" id="L389">        return new Rectangle(fallback);</span>
+    }
+
+    /**
+     * Disposes of resources used by the map once it's done being used
+     */
+    public void dispose() {
+<span class="nc bnc" id="L396" title="All 2 branches missed.">        if (mapRenderer != null) {</span>
+<span class="nc" id="L397">            mapRenderer.dispose();</span>
+        }
+<span class="nc bnc" id="L399" title="All 2 branches missed.">        if (tiledMap != null) {</span>
+<span class="nc" id="L400">            tiledMap.dispose();</span>
+        }
+<span class="nc" id="L402">    }</span>
+
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

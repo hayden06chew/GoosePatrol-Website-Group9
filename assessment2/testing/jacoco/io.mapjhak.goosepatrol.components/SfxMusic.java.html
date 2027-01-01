@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SfxMusic.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">core</a> &gt; <a href="index.source.html" class="el_package">io.mapjhak.goosepatrol.components</a> &gt; <span class="el_source">SfxMusic.java</span></div><h1>SfxMusic.java</h1><pre class="source lang-java linenums">package io.mapjhak.goosepatrol.components;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.audio.Music;
+import com.badlogic.gdx.audio.Sound;
+
+import io.mapjhak.goosepatrol.Main;
+
+/**
+ * Manages shared sound effects and background music.
+ *
+ * Assessment 2 extension. Supports independent music and sound effect volume
+ * settings, persisted between sessions using libGDX Preferences. Shared audio
+ * resources are retained until the application closes.
+ *
+ * Supports FR_AUDIO_SETTINGS and QR_ACCESSIBILITY.
+ */
+<span class="nc" id="L18">public class SfxMusic {</span>
+
+<span class="fc" id="L20">    public static final Sound honk = Main.keepUntilExit(Gdx.audio.newSound(Gdx.files.internal(&quot;sfx/honk.wav&quot;)));</span>
+<span class="fc" id="L21">    public static final Sound itemLand = Main.keepUntilExit(Gdx.audio.newSound(Gdx.files.internal(&quot;sfx/item-land.wav&quot;)));</span>
+<span class="fc" id="L22">    public static final Sound itemThrow = Main.keepUntilExit(Gdx.audio.newSound(Gdx.files.internal(&quot;sfx/item-throw.wav&quot;)));</span>
+<span class="fc" id="L23">    public static final Sound studentFluster = Main.keepUntilExit(Gdx.audio.newSound(Gdx.files.internal(&quot;sfx/student-fluster.wav&quot;)));</span>
+<span class="fc" id="L24">    public static final Sound studentHit = Main.keepUntilExit(Gdx.audio.newSound(Gdx.files.internal(&quot;sfx/student-hit.wav&quot;)));</span>
+<span class="fc" id="L25">    public static final Sound studentConsume = Main.keepUntilExit(Gdx.audio.newSound(Gdx.files.internal(&quot;sfx/student-consume.wav&quot;)));</span>
+<span class="fc" id="L26">    public static final Sound rubber = Main.keepUntilExit(Gdx.audio.newSound(Gdx.files.internal(&quot;sfx/rubber.wav&quot;)));</span>
+
+<span class="fc" id="L28">    public static final Music gameMusic = Main.keepUntilExit(Gdx.audio.newMusic(Gdx.files.internal(&quot;music/gleese.wav&quot;)));</span>
+    // Assessment 2: Restore the player's saved sound effect volume.
+<span class="fc" id="L30">    private static float sfxVolume = Gdx.app.getPreferences(&quot;goose-patrol-settings&quot;).getFloat(&quot;sfx-volume&quot;, 1f);</span>
+
+    public static float getSfxVolume() {
+<span class="fc" id="L33">        return sfxVolume;</span>
+    }
+
+    public static void setSfxVolume(float volume) {
+<span class="nc" id="L37">        sfxVolume = volume;</span>
+<span class="nc" id="L38">        Gdx.app.getPreferences(&quot;goose-patrol-settings&quot;).putFloat(&quot;sfx-volume&quot;, volume).flush();</span>
+<span class="nc" id="L39">    }</span>
+
+    public static float getMusicVolume() {
+<span class="nc" id="L42">        return Gdx.app.getPreferences(&quot;goose-patrol-settings&quot;).getFloat(&quot;music-volume&quot;, 0.2f);</span>
+    }
+
+    /**
+     * Applies the selected music volume immediately and persists the setting
+     * for future gameplay sessions.
+     *
+     * @param volume Selected music volume between 0 and 1.
+     */
+    public static void setMusicVolume(float volume) {
+<span class="nc" id="L52">        gameMusic.setVolume(volume);</span>
+<span class="nc" id="L53">        Gdx.app.getPreferences(&quot;goose-patrol-settings&quot;).putFloat(&quot;music-volume&quot;, volume).flush();</span>
+<span class="nc" id="L54">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

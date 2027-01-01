@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SettingsScreen.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">core</a> &gt; <a href="index.source.html" class="el_package">io.mapjhak.goosepatrol.screens</a> &gt; <span class="el_source">SettingsScreen.java</span></div><h1>SettingsScreen.java</h1><pre class="source lang-java linenums">package io.mapjhak.goosepatrol.screens;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Screen;
+import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.scenes.scene2d.Actor;
+import com.badlogic.gdx.scenes.scene2d.InputEvent;
+import com.badlogic.gdx.scenes.scene2d.ui.Label;
+import com.badlogic.gdx.scenes.scene2d.ui.Slider;
+import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
+import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
+import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
+
+import io.mapjhak.goosepatrol.Main;
+import io.mapjhak.goosepatrol.components.SfxMusic;
+import io.mapjhak.goosepatrol.managers.GameManager;
+
+/**
+ * Provides configurable game settings and navigation back to the main menu or
+ * current gameplay session.
+ *
+ * Assessment 2 extension. Provides independent music and sound effect volume
+ * controls with visible percentage indicators and persistent settings through
+ * SfxMusic.
+ *
+ * Addresses usability and accessibility concerns identified in Eval2 and
+ * supports FR_AUDIO_SETTINGS and QR_ACCESSIBILITY.
+ */
+public class SettingsScreen extends ScreenAdapter {
+
+    /**
+     * The Screen to return to when exiting the menu
+     */
+    Screen next;
+
+    /**
+     * Constructs a new {@link SettingsScreen} when accessed from the main menu
+     * Sets next screen to a new {@link TitleScreen}
+     *
+     * @param game The main game instance, used for screen transitions.
+     */
+    public SettingsScreen(final Main game) {
+<span class="nc" id="L43">        super(game);</span>
+<span class="nc" id="L44">        next = new TitleScreen(game);</span>
+<span class="nc" id="L45">    }</span>
+
+    /**
+     * Constructs a new {@link SettingsScreen} when accessed from the pause menu
+     * Sets next screen to the current {@link GameScreen}, preserving gamestate.
+     *
+     * @param game The main game instance, used for screen transitions.
+     * @param gameManager The active {@link GameManager} with the current
+     * sessions state.
+     */
+    public SettingsScreen(final Main game, GameManager gameManager) {
+<span class="nc" id="L56">        super(game);</span>
+<span class="nc" id="L57">        this.gameManager = gameManager;</span>
+<span class="nc" id="L58">        next = new GameScreen(game, gameManager);</span>
+<span class="nc" id="L59">    }</span>
+
+    /**
+     * Called when this screen becomes the current screen of the application.
+     * Initialises the stage, including navigation button to return to previous
+     * screen
+     */
+    @Override
+    public void show() {
+<span class="nc" id="L68">        super.show();</span>
+
+<span class="nc" id="L70">        TextButton backButton = new TextButton(&quot;Back&quot;, skin);</span>
+<span class="nc" id="L71">        backButton.setSize(BUTTON_WIDTH, BUTTON_HEIGHT);</span>
+<span class="nc" id="L72">        backButton.setPosition(</span>
+<span class="nc" id="L73">                (stage.getWidth() - BUTTON_WIDTH) / 2f,</span>
+<span class="nc" id="L74">                (stage.getHeight() - BUTTON_HEIGHT) / 2f);</span>
+
+<span class="nc" id="L76">        backButton.addListener(new ClickListener() {</span>
+            @Override
+            public void clicked(InputEvent event, float x, float y) {
+<span class="nc" id="L79">                game.setScreen(next);</span>
+<span class="nc" id="L80">            }</span>
+        });
+<span class="nc" id="L82">        stage.addActor(backButton);</span>
+
+        // Assessment 2: Independent audio controls allow players to adjust
+        // music and sound effects without changing the other audio channel.
+<span class="nc" id="L86">        Slider.SliderStyle sliderStyle = new Slider.SliderStyle(</span>
+<span class="nc" id="L87">                skin.getDrawable(&quot;healthback&quot;),</span>
+<span class="nc" id="L88">                skin.getDrawable(&quot;healthedge&quot;));</span>
+
+<span class="nc" id="L90">        Slider musicSlider = new Slider(0f, 1f, 0.1f, false, sliderStyle);</span>
+<span class="nc" id="L91">        musicSlider.setValue(SfxMusic.getMusicVolume());</span>
+<span class="nc" id="L92">        musicSlider.setSize(240f, 32f);</span>
+<span class="nc" id="L93">        musicSlider.setPosition(</span>
+<span class="nc" id="L94">                (stage.getWidth() - musicSlider.getWidth()) / 2f,</span>
+<span class="nc" id="L95">                backButton.getY() + backButton.getHeight() + 20f);</span>
+
+<span class="nc" id="L97">        Label volumeLabel = new Label(</span>
+<span class="nc" id="L98">                &quot;Music volume: &quot; + Math.round(musicSlider.getValue() * 100) + &quot;%&quot;, skin);</span>
+<span class="nc" id="L99">        volumeLabel.setPosition(musicSlider.getX(), musicSlider.getY() + musicSlider.getHeight());</span>
+
+<span class="nc" id="L101">        musicSlider.addListener(new ChangeListener() {</span>
+            @Override
+            public void changed(ChangeEvent event, Actor actor) {
+<span class="nc" id="L104">                float volume = musicSlider.getValue();</span>
+<span class="nc" id="L105">                SfxMusic.setMusicVolume(volume);</span>
+<span class="nc" id="L106">                volumeLabel.setText(&quot;Music volume: &quot; + Math.round(volume * 100) + &quot;%&quot;);</span>
+<span class="nc" id="L107">            }</span>
+        });
+
+<span class="nc" id="L110">        stage.addActor(musicSlider);</span>
+<span class="nc" id="L111">        stage.addActor(volumeLabel);</span>
+
+<span class="nc" id="L113">        Slider sfxSlider = new Slider(0f, 1f, 0.1f, false, sliderStyle);</span>
+<span class="nc" id="L114">        sfxSlider.setValue(SfxMusic.getSfxVolume());</span>
+<span class="nc" id="L115">        sfxSlider.setSize(musicSlider.getWidth(), musicSlider.getHeight());</span>
+<span class="nc" id="L116">        sfxSlider.setPosition(musicSlider.getX(), volumeLabel.getY() + volumeLabel.getHeight() + 20f);</span>
+
+<span class="nc" id="L118">        Label sfxLabel = new Label(</span>
+<span class="nc" id="L119">                &quot;Sound effects volume: &quot; + Math.round(sfxSlider.getValue() * 100) + &quot;%&quot;, skin);</span>
+<span class="nc" id="L120">        sfxLabel.setPosition(sfxSlider.getX(), sfxSlider.getY() + sfxSlider.getHeight());</span>
+
+<span class="nc" id="L122">        sfxSlider.addListener(new ChangeListener() {</span>
+            @Override
+            public void changed(ChangeEvent event, Actor actor) {
+<span class="nc" id="L125">                float volume = sfxSlider.getValue();</span>
+<span class="nc" id="L126">                SfxMusic.setSfxVolume(volume);</span>
+<span class="nc" id="L127">                sfxLabel.setText(&quot;Sound effects volume: &quot; + Math.round(volume * 100) + &quot;%&quot;);</span>
+<span class="nc" id="L128">            }</span>
+        });
+
+<span class="nc" id="L131">        stage.addActor(sfxSlider);</span>
+<span class="nc" id="L132">        stage.addActor(sfxLabel);</span>
+<span class="nc" id="L133">    }</span>
+
+    /**
+     * Render the setting screen, clears background to dark grey before drawing
+     *
+     * @param delta The time in seconds since the last render.
+     */
+    @Override
+    public void render(float delta) {
+<span class="nc" id="L142">        Gdx.gl.glClearColor(0.2f, 0.2f, 0.2f, 1);</span>
+<span class="nc" id="L143">        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);</span>
+<span class="nc" id="L144">        super.render(delta);</span>
+<span class="nc" id="L145">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

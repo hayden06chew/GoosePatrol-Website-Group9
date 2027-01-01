@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>StudentController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">core</a> &gt; <a href="index.source.html" class="el_package">io.mapjhak.goosepatrol.components</a> &gt; <span class="el_source">StudentController.java</span></div><h1>StudentController.java</h1><pre class="source lang-java linenums">package io.mapjhak.goosepatrol.components;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input.Buttons;
+import com.badlogic.gdx.Input.Keys;
+import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.utils.viewport.Viewport;
+
+import io.mapjhak.goosepatrol.entities.Projectile;
+import io.mapjhak.goosepatrol.entities.Student;
+
+/**
+ * Manages player input for movement, aiming, inventory selection and item
+ * usage.
+ *
+ * Supports FR_PLAYER_MOVE, FR_INVENTORY_USE and UR_EASE_OF_USE.
+ */
+public class StudentController {
+
+    /**
+     * Maps number keys 1-9 and 0 to the ten inventory slots.
+     */
+<span class="nc" id="L23">    private static final int[] SLOT_KEYS = {</span>
+        Keys.NUM_1, Keys.NUM_2, Keys.NUM_3, Keys.NUM_4, Keys.NUM_5, Keys.NUM_6, Keys.NUM_7, Keys.NUM_8, Keys.NUM_9,
+        Keys.NUM_0
+    };
+
+    /**
+     * The student that this manages
+     */
+    private final Student student;
+    private final Viewport viewport;
+
+    // Reuse the mouse position vector to avoid allocating it every frame.
+<span class="nc" id="L35">    private final Vector2 mouseWorld = new Vector2();</span>
+
+    /**
+     * Creates a controller
+     *
+     * @param student to be controlled
+     * @param viewport to manage view
+     */
+<span class="nc" id="L43">    public StudentController(Student student, Viewport viewport) {</span>
+<span class="nc" id="L44">        this.student = student;</span>
+<span class="nc" id="L45">        this.viewport = viewport;</span>
+<span class="nc" id="L46">    }</span>
+
+    /**
+     * Reads inputs for this frame. Call once before
+     * {@link io.mapjhak.goosepatrol.entities.Student}.tick() and don't call
+     * while game is paused
+     *
+     * @param mouseOverUi whether or not the mouse is hovering over an UI
+     * element
+     * @return projectile if the student has thrown one, null otherwise
+     */
+    public Projectile update(boolean mouseOverUi) {
+<span class="nc" id="L58">        readMovement();</span>
+<span class="nc" id="L59">        readAim();</span>
+<span class="nc" id="L60">        readSlotKeys();</span>
+
+<span class="nc bnc" id="L62" title="All 2 branches missed.">        if (Gdx.input.isKeyJustPressed(Keys.E)) {</span>
+<span class="nc" id="L63">            student.consumeSelectedItem();</span>
+        }
+
+        // Assessment 2: Prevent mouse clicks over interface elements
+        // from unintentionally throwing inventory items.
+<span class="nc bnc" id="L68" title="All 4 branches missed.">        boolean clicked = Gdx.input.isButtonJustPressed(Buttons.LEFT) &amp;&amp; !mouseOverUi;</span>
+<span class="nc bnc" id="L69" title="All 4 branches missed.">        if (clicked || Gdx.input.isKeyJustPressed(Keys.SPACE)) {</span>
+
+<span class="nc" id="L71">            return student.throwSelectedItem();</span>
+        }
+<span class="nc" id="L73">        return null;</span>
+    }
+
+    /**
+     * Reads the movement keys and sets move direction appropriately
+     */
+    private void readMovement() {
+<span class="nc" id="L80">        float x = 0.0f;</span>
+<span class="nc" id="L81">        float y = 0.0f;</span>
+
+<span class="nc bnc" id="L83" title="All 2 branches missed.">        if (isEitherPressed(Keys.W, Keys.UP)) {</span>
+<span class="nc" id="L84">            y += 1.0f;</span>
+        }
+<span class="nc bnc" id="L86" title="All 2 branches missed.">        if (isEitherPressed(Keys.S, Keys.DOWN)) {</span>
+<span class="nc" id="L87">            y -= 1.0f;</span>
+        }
+<span class="nc bnc" id="L89" title="All 2 branches missed.">        if (isEitherPressed(Keys.D, Keys.RIGHT)) {</span>
+<span class="nc" id="L90">            x += 1.0f;</span>
+        }
+<span class="nc bnc" id="L92" title="All 2 branches missed.">        if (isEitherPressed(Keys.A, Keys.LEFT)) {</span>
+<span class="nc" id="L93">            x -= 1.0f;</span>
+        }
+
+        // pressing opposite keys cancels out to (0, 0) so the student stops
+<span class="nc" id="L97">        student.setMoveDirection(new Vector2(x, y).nor());</span>
+
+<span class="nc" id="L99">    }</span>
+
+    /**
+     * Reads the aiming position of the mouse cursor
+     */
+    private void readAim() {
+        // the mouse gives screen pixels, the viewport converts them to world
+        // coordinates, which also works after the windows is resized.
+<span class="nc" id="L107">        mouseWorld.set(Gdx.input.getX(), Gdx.input.getY());</span>
+<span class="nc" id="L108">        viewport.unproject(mouseWorld);</span>
+<span class="nc" id="L109">        student.aimAt(mouseWorld);</span>
+<span class="nc" id="L110">    }</span>
+
+    /**
+     * Reads inputs for changing inventory slots
+     */
+    private void readSlotKeys() {
+<span class="nc bnc" id="L116" title="All 2 branches missed.">        for (int i = 0; i &lt; SLOT_KEYS.length; i++) {</span>
+<span class="nc bnc" id="L117" title="All 2 branches missed.">            if (Gdx.input.isKeyJustPressed((SLOT_KEYS[i]))) {</span>
+<span class="nc" id="L118">                student.selectedSlot(i);</span>
+            }
+        }
+<span class="nc" id="L121">    }</span>
+
+    /**
+     * @return true if the student is aiming (holding right-click)
+     */
+    public boolean isAiming() {
+<span class="nc" id="L127">        return Gdx.input.isButtonPressed(Buttons.RIGHT);</span>
+    }
+
+    private boolean isEitherPressed(int keyA, int keyB) {
+<span class="nc bnc" id="L131" title="All 4 branches missed.">        return Gdx.input.isKeyPressed(keyA) || Gdx.input.isKeyPressed(keyB);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

@@ -1,0 +1,244 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ItemData.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">core</a> &gt; <a href="index.source.html" class="el_package">io.mapjhak.goosepatrol.components</a> &gt; <span class="el_source">ItemData.java</span></div><h1>ItemData.java</h1><pre class="source lang-java linenums">package io.mapjhak.goosepatrol.components;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.Texture;
+
+import io.mapjhak.goosepatrol.Main;
+/**
+ * ItemData stores information about items as a single contained unit to make
+ * transfer of item data easier.
+ */
+public class ItemData {
+    // all members are public as this is a data storage class
+    // and not an actual object with internal state.
+
+    // getters and setters here wouldn't be sensible to implement.
+    public Texture texture;
+    public String name;
+    public ItemType type;
+    /**
+     * A rarity percentage
+     */
+    public float rarityPercent;
+
+    // information about how the item is used
+    /**
+     * If true, the student can throw this item through the map
+     */
+    public boolean isProjectile;
+    /**
+     * If true, the student can consume this item to gain sanity
+     */
+    public boolean isConsumable;
+    /**
+     * How long it takes this projectile to land on the ground again once
+     * thrown, If negative this projectile never lands. Thrown items get
+     * activated and have a limited lifespan thereon
+     */
+    public float projectileLifetime;
+    /**
+     * How close the student has to get to pick up this item
+     */
+    public float pickUpRadius;
+    /**
+     * Once active, how long this item takes to disappear
+     */
+    public float itemLifetime;
+    /**
+     * When consumed (if consumable), how much sanity the student gains from
+     * this
+     */
+    public float sanityGain;
+
+    /**
+     * How close a goose has to get to this item to be attracted toward it
+     */
+    public float gooseAttractionRadius;
+    /**
+     * How close a goose has to get to this item to be scared away from it
+     */
+    public float gooseScareRadius;
+
+    public ItemData(
+            Texture texture,
+            String name,
+            ItemType type,
+            float rarityPercent,
+            boolean isProjectile,
+            boolean isConsumable,
+            float projectileLandTime,
+            float pickUpRadius,
+            float itemLifetime,
+            float sanityGain,
+            float gooseAttractionRadius,
+<span class="fc" id="L74">            float gooseScareRadius) {</span>
+<span class="fc" id="L75">        this.texture = texture;</span>
+<span class="fc" id="L76">        this.name = name;</span>
+<span class="fc" id="L77">        this.rarityPercent = rarityPercent;</span>
+<span class="fc" id="L78">        this.type = type;</span>
+<span class="fc" id="L79">        this.isProjectile = isProjectile;</span>
+<span class="fc" id="L80">        this.isConsumable = isConsumable;</span>
+<span class="fc" id="L81">        this.projectileLifetime = projectileLandTime;</span>
+<span class="fc" id="L82">        this.pickUpRadius = pickUpRadius;</span>
+<span class="fc" id="L83">        this.itemLifetime = itemLifetime;</span>
+<span class="fc" id="L84">        this.sanityGain = sanityGain;</span>
+<span class="fc" id="L85">        this.gooseAttractionRadius = gooseAttractionRadius;</span>
+<span class="fc" id="L86">        this.gooseScareRadius = gooseScareRadius;</span>
+<span class="fc" id="L87">    }</span>
+
+<span class="fc" id="L89">    public static ItemData sliceOfBread = new ItemData(</span>
+<span class="fc" id="L90">            Main.keepUntilExit(new Texture(Gdx.files.internal(&quot;bread-slice.png&quot;))),</span>
+            &quot;Slice of Bread&quot;,
+            ItemType.SLICE_OF_BREAD,
+            0.0f,
+            true,
+            true,
+            0.8f,
+            15.0f,
+            20.0f,
+            10.0f,
+            80.0f,
+            0.0f);
+
+<span class="fc" id="L103">    public static ItemData rubberChicken = new ItemData(</span>
+<span class="fc" id="L104">            Main.keepUntilExit(new Texture(Gdx.files.internal(&quot;rubber-chicken.png&quot;))),</span>
+            &quot;Rubber Chicken&quot;,
+            ItemType.RUBBER_CHICKEN,
+            100.0f,
+            true,
+            false,
+            0.3f,
+            5.0f,
+            5.0f,
+            0.0f,
+            0.0f,
+            100.0f);
+
+    // Assessment 2 extension: throwable goose decoy.
+<span class="fc" id="L118">    public static ItemData toyGoose = new ItemData(</span>
+<span class="fc" id="L119">            Main.keepUntilExit(new Texture(Gdx.files.internal(&quot;toy-goose.png&quot;))),</span>
+            &quot;Toy Goose&quot;,
+            ItemType.TOY_GOOSE,
+            0.0f,
+            true,
+            false,
+            0.5f,
+            5.0f,
+            10.0f,
+            0.0f,
+            120.0f,
+            0.0f);
+
+    // Assessment 2 extension: collectible speed boost.
+<span class="fc" id="L133">    public static ItemData speedBoost = new ItemData(</span>
+<span class="fc" id="L134">            Main.keepUntilExit(new Texture(Gdx.files.internal(&quot;speed-boost.png&quot;))),</span>
+            &quot;Speed Boost&quot;,
+            ItemType.SPEED_BOOST,
+            0.0f,
+            false,
+            true,
+            0.0f,
+            5.0f,
+            0.0f,
+            0.0f,
+            0.0f,
+            0.0f);
+
+    // Assessment 2 extension: collectible immunity.
+<span class="fc" id="L148">    public static ItemData immunity = new ItemData(</span>
+<span class="fc" id="L149">            Main.keepUntilExit(new Texture(Gdx.files.internal(&quot;immunity.png&quot;))),</span>
+            &quot;Immunity&quot;,
+            ItemType.IMMUNITY,
+            0.0f,
+            false,
+            true,
+            0.0f,
+            5.0f,
+            0.0f,
+            0.0f,
+            0.0f,
+            0.0f);
+
+    /**
+     * Missing item type should never appear in game, but acts as a stand-in to
+     * prevent crashes if a missing item does exist
+     */
+<span class="fc" id="L166">    public static ItemData missingItem = new ItemData(</span>
+<span class="fc" id="L167">            Main.keepUntilExit(new Texture(Gdx.files.internal(&quot;item_missing.png&quot;))),</span>
+            &quot;MISSING ITEM&quot;,
+            ItemType.MISSING_ITEM,
+            -1.0f,
+            false,
+            false,
+            -10.0f,
+            0.0f,
+            100.0f,
+            0.0f,
+            0.0f,
+            0.0f);
+
+    /**
+     * @param type the {@link io.mapjhak.goosepatrol.components.ItemType} to
+     *             pull item data for
+     * @return the item data for the given item type
+     */
+    public static ItemData getFromType(ItemType type) {
+<span class="pc bpc" id="L186" title="3 of 8 branches missed.">        switch (type) {</span>
+            case SLICE_OF_BREAD:
+<span class="fc" id="L188">                return sliceOfBread;</span>
+
+            case RUBBER_CHICKEN:
+<span class="fc" id="L191">                return rubberChicken;</span>
+
+            case TOY_GOOSE:
+<span class="fc" id="L194">                return toyGoose;</span>
+
+            case SPEED_BOOST:
+<span class="fc" id="L197">                return speedBoost;</span>
+
+            case IMMUNITY:
+<span class="fc" id="L200">                return immunity;</span>
+
+            case BREAD_DOUBLE_SHOT:
+<span class="nc" id="L203">                return breadDoubleShot;</span>
+
+            case GOOSE_REPELLENT:
+<span class="nc" id="L206">                return gooseRepellent;</span>
+
+            default:
+<span class="nc" id="L209">                return missingItem;</span>
+        }
+    }
+
+    // Assessment 2 extension: Bread Double Shot power-up.
+<span class="fc" id="L214">    public static ItemData breadDoubleShot = new ItemData(</span>
+<span class="fc" id="L215">            Main.keepUntilExit(new Texture(Gdx.files.internal(&quot;bread-double-shot.png&quot;))),</span>
+            &quot;Bread Double Shot&quot;,
+            ItemType.BREAD_DOUBLE_SHOT,
+            0.0f,
+            false,
+            true,
+            0.0f,
+            5.0f,
+            0.0f,
+            0.0f,
+            0.0f,
+            0.0f);
+
+    // Assessment 2 extension: Goose Repellent power-up.
+<span class="fc" id="L229">    public static ItemData gooseRepellent = new ItemData(</span>
+<span class="fc" id="L230">            Main.keepUntilExit(new Texture(Gdx.files.internal(&quot;goose-repellent.png&quot;))),</span>
+            &quot;Goose Repellent&quot;,
+            ItemType.GOOSE_REPELLENT,
+            0.0f,
+            false,
+            true,
+            0.0f,
+            5.0f,
+            0.0f,
+            0.0f,
+            0.0f,
+            0.0f);
+
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

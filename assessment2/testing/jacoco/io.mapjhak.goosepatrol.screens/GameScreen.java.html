@@ -1,0 +1,760 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GameScreen.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">core</a> &gt; <a href="index.source.html" class="el_package">io.mapjhak.goosepatrol.screens</a> &gt; <span class="el_source">GameScreen.java</span></div><h1>GameScreen.java</h1><pre class="source lang-java linenums">package io.mapjhak.goosepatrol.screens;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
+import com.badlogic.gdx.InputAdapter;
+import com.badlogic.gdx.InputMultiplexer;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.Pixmap;
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.scenes.scene2d.Group;
+import com.badlogic.gdx.scenes.scene2d.InputEvent;
+import com.badlogic.gdx.scenes.scene2d.InputListener;
+import com.badlogic.gdx.scenes.scene2d.Touchable;
+import com.badlogic.gdx.scenes.scene2d.ui.Image;
+import com.badlogic.gdx.scenes.scene2d.ui.Label;
+import com.badlogic.gdx.scenes.scene2d.ui.ProgressBar;
+import com.badlogic.gdx.scenes.scene2d.ui.Table;
+import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
+import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
+import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
+import com.badlogic.gdx.utils.Align;
+
+import io.mapjhak.goosepatrol.Main;
+import io.mapjhak.goosepatrol.components.Difficulty;
+import io.mapjhak.goosepatrol.components.SfxMusic;
+import io.mapjhak.goosepatrol.entities.Student;
+import io.mapjhak.goosepatrol.managers.GameManager;
+
+/**
+ * Screen displayed during the main loop of the game. Manages UI, pause, game
+ * loop ticking and audio playback leaves core gameplay logic to
+ * {@link io.mapjhak.goosepatrol.managers.GameManager}
+ */
+public class GameScreen extends ScreenAdapter {
+
+    /**
+     * Group containing UI elements for the pause menu.
+     */
+    Group pauseMenu;
+
+    /**
+     * UI Element displaying the time remaining.
+     */
+    Label timerLabel;
+    /**
+     * UI Element displaying the number of items used by the player.
+     */
+    Label itemsLabel;
+    /**
+     * UI Element displaying the number of
+     * {@link io.mapjhak.goosepatrol.components.HiddenEvent} triggered out of
+     * the number available.
+     */
+    Label eventsLabel;
+
+    // Assessment 2 extension: active power-up HUD.
+    private Label powerUpLabel;
+
+    /**
+     * Assessment 2 extension: displays wave and goose progress.
+     */
+    private Label waveProgressLabel;
+
+    // Assessment 2 extension: dedicated gameplay notifications.
+    private Label waveNotice;
+    private Label eventNotice;
+    private Label bossNotice;
+    private Label inventoryNotice;
+    // Assessment 2 extension: visual boss combat feedback.
+    private ProgressBar bossHealthBar;
+    private Label bossHitNotice;
+
+<span class="nc" id="L75">    private int previousBossHealth = -1;</span>
+<span class="nc" id="L76">    private float bossHitNoticeTimer = 0f;</span>
+<span class="nc" id="L77">    private String lastEventMessage = &quot;&quot;;</span>
+<span class="nc" id="L78">    private float eventNoticeTime = 0f;</span>
+
+    // Assessment 2 extension: final boss introduction overlay.
+    private Group bossIntro;
+    private Label bossIntroDetails;
+
+    /**
+     * Progress bar representing the student's current sanity level
+     */
+    ProgressBar bar;
+
+    /**
+     * Constructs a new {@link GameScreen} and initialises a new
+     * {@link GameManager}
+     *
+     * @param game The Main game instance, used for screen transitions.
+     */
+    public GameScreen(Main game) {
+<span class="nc" id="L96">        super(game);</span>
+<span class="nc" id="L97">        pauseMenu = new Group();</span>
+<span class="nc" id="L98">        gameManager = new GameManager();</span>
+<span class="nc" id="L99">    }</span>
+
+    /**
+     * Assessment 2 extension: supports selected difficulty.
+     */
+    public GameScreen(Main game, Difficulty difficulty) {
+<span class="nc" id="L105">        this(game, new GameManager(difficulty));</span>
+<span class="nc" id="L106">    }</span>
+
+    /**
+     * Constructs a new {@link GameScreen} using an existing {@link GameManager}
+     *
+     * @param game The Main game instance, used for screen transitions.
+     * @param gameManager The existing {@link GameScreen}
+     */
+    public GameScreen(Main game, GameManager gameManager) {
+<span class="nc" id="L115">        super(game);</span>
+<span class="nc" id="L116">        pauseMenu = new Group();</span>
+<span class="nc" id="L117">        this.gameManager = gameManager;</span>
+<span class="nc" id="L118">    }</span>
+
+    /**
+     * Called when this screen becomes the current screen of the game.
+     * Initialises the UI stage including stage UI, timers, sanity bar, buttons,
+     * pause menu, sets up input processing and music.
+     */
+    @Override
+    public void show() {
+<span class="nc" id="L127">        super.show();</span>
+<span class="nc" id="L128">        gameManager.startGame();</span>
+<span class="nc" id="L129">        SfxMusic.gameMusic.setVolume(SfxMusic.getMusicVolume());</span>
+<span class="nc" id="L130">        SfxMusic.gameMusic.setLooping(true);</span>
+
+<span class="nc" id="L132">        timerLabel = new Label(&quot;Time: 05:00&quot;, skin);</span>
+<span class="nc" id="L133">        timerLabel.setPosition(stage.getWidth() / 2, stage.getHeight() - 50);</span>
+<span class="nc" id="L134">        stage.addActor(timerLabel);</span>
+<span class="nc" id="L135">        waveNotice = createNotificationLabel(Color.valueOf(&quot;F4D06F&quot;));</span>
+<span class="nc" id="L136">        eventNotice = createNotificationLabel(Color.valueOf(&quot;A8E6A3&quot;));</span>
+<span class="nc" id="L137">        bossNotice = createNotificationLabel(Color.valueOf(&quot;FF8585&quot;));</span>
+<span class="nc" id="L138">        inventoryNotice = createNotificationLabel(Color.valueOf(&quot;FFB86B&quot;));</span>
+<span class="nc" id="L139">        inventoryNotice.setText(&quot;Inventory full! Use an item to free up space.&quot;);</span>
+
+<span class="nc" id="L141">        itemsLabel = new Label(&quot;&quot;, skin);</span>
+<span class="nc" id="L142">        itemsLabel.setPosition(20, 755);</span>
+<span class="nc" id="L143">        stage.addActor(itemsLabel);</span>
+
+<span class="nc" id="L145">        eventsLabel = new Label(&quot;&quot;, skin);</span>
+<span class="nc" id="L146">        eventsLabel.setPosition(20, 730);</span>
+<span class="nc" id="L147">        stage.addActor(eventsLabel);</span>
+
+        // Assessment 2 extension: display active power-ups.
+<span class="nc" id="L150">        powerUpLabel = new Label(&quot;&quot;, skin);</span>
+<span class="nc" id="L151">        powerUpLabel.setSize(300, 125);</span>
+<span class="nc" id="L152">        powerUpLabel.setPosition(20, 575);</span>
+<span class="nc" id="L153">        powerUpLabel.setAlignment(Align.topLeft);</span>
+<span class="nc" id="L154">        powerUpLabel.setTouchable(Touchable.disabled);</span>
+<span class="nc" id="L155">        stage.addActor(powerUpLabel);</span>
+
+        // Assessment 2 extension: initialise wave progress HUD.
+<span class="nc" id="L158">        waveProgressLabel = new Label(&quot;&quot;, skin);</span>
+<span class="nc" id="L159">        waveProgressLabel.setSize(300, 60);</span>
+<span class="nc" id="L160">        waveProgressLabel.setPosition(stage.getWidth() - 320, 710);</span>
+<span class="nc" id="L161">        waveProgressLabel.setAlignment(Align.right, Align.right);</span>
+<span class="nc" id="L162">        waveProgressLabel.setTouchable(Touchable.disabled);</span>
+<span class="nc" id="L163">        stage.addActor(waveProgressLabel);</span>
+
+<span class="nc" id="L165">        updateWaveProgress();</span>
+
+<span class="nc" id="L167">        updateCounters();</span>
+
+<span class="nc" id="L169">        updatePowerUpHud();</span>
+
+        // Sanity bar
+        // 0 to max sanity and appears upper left of the screen
+<span class="nc" id="L173">        bar = new ProgressBar(0, gameManager.getStudent().getMaxSanity(), 0.5f, false, skin);</span>
+<span class="nc" id="L174">        bar.setPosition(20, 790);</span>
+<span class="nc" id="L175">        bar.setSize(200, bar.getPrefHeight());</span>
+<span class="nc" id="L176">        stage.addActor(bar);</span>
+
+        // Assessment 2 extension: final boss health bar.
+<span class="nc" id="L179">        bossHealthBar = new ProgressBar(</span>
+                0,
+<span class="nc" id="L181">                gameManager.getDifficulty().getBossHealth(),</span>
+                1f,
+                false,
+                skin);
+
+<span class="nc" id="L186">        bossHealthBar.setColor(Color.valueOf(&quot;FF8585&quot;));</span>
+<span class="nc" id="L187">        bossHealthBar.setTouchable(Touchable.disabled);</span>
+<span class="nc" id="L188">        bossHealthBar.setVisible(false);</span>
+<span class="nc" id="L189">        stage.addActor(bossHealthBar);</span>
+
+<span class="nc" id="L191">        bossHitNotice = createNotificationLabel(</span>
+<span class="nc" id="L192">                Color.valueOf(&quot;A8E6A3&quot;));</span>
+
+<span class="nc" id="L194">        bossHitNotice.setText(&quot;Direct hit!&quot;);</span>
+
+<span class="nc" id="L196">        TextButton pauseButton = new TextButton(&quot;||&quot;, skin);</span>
+<span class="nc" id="L197">        pauseButton.setSize(40, 40);</span>
+<span class="nc" id="L198">        pauseButton.setPosition(</span>
+<span class="nc" id="L199">                stage.getWidth() - 65,</span>
+<span class="nc" id="L200">                stage.getHeight() - 65);</span>
+
+<span class="nc" id="L202">        pauseButton.addListener(new ClickListener() {</span>
+            @Override
+            public void clicked(InputEvent event, float x, float y) {
+
+                // Prevent bypassing the boss introduction.
+<span class="nc bnc" id="L207" title="All 2 branches missed.">                if (bossIntro.isVisible()) {</span>
+<span class="nc" id="L208">                    return;</span>
+                }
+
+<span class="nc" id="L211">                gameManager.toggleRunning();</span>
+
+<span class="nc bnc" id="L213" title="All 2 branches missed.">                if (gameManager.isRunning()) {</span>
+<span class="nc" id="L214">                    SfxMusic.gameMusic.play();</span>
+                } else {
+<span class="nc" id="L216">                    SfxMusic.gameMusic.pause();</span>
+                }
+<span class="nc" id="L218">            }</span>
+        });
+
+<span class="nc" id="L221">        stage.addActor(pauseButton);</span>
+
+<span class="nc" id="L223">        TextButton settingsButton = new TextButton(&quot;Settings&quot;, skin);</span>
+<span class="nc" id="L224">        settingsButton.setSize(BUTTON_WIDTH, BUTTON_HEIGHT);</span>
+<span class="nc" id="L225">        settingsButton.setPosition(</span>
+                20,
+<span class="nc" id="L227">                stage.getHeight() - 20 - BUTTON_HEIGHT);</span>
+<span class="nc" id="L228">        settingsButton.addListener(new ClickListener() {</span>
+            @Override
+            public void clicked(InputEvent event, float x, float y) {
+<span class="nc" id="L231">                game.setScreen(new SettingsScreen(game, gameManager));</span>
+<span class="nc" id="L232">            }</span>
+        });
+<span class="nc" id="L234">        pauseMenu.addActor(settingsButton);</span>
+
+<span class="nc" id="L236">        TextButton restartButton = new TextButton(&quot;Restart&quot;, skin);</span>
+<span class="nc" id="L237">        restartButton.setSize(BUTTON_WIDTH, BUTTON_HEIGHT);</span>
+<span class="nc" id="L238">        restartButton.setPosition(</span>
+                40 + BUTTON_WIDTH,
+<span class="nc" id="L240">                stage.getHeight() - 20 - BUTTON_HEIGHT);</span>
+<span class="nc" id="L241">        restartButton.addListener(new ClickListener() {</span>
+            @Override
+            public void clicked(InputEvent event, float x, float y) {
+                // Assessment 2 extension: retain difficulty on restart.
+<span class="nc" id="L245">                gameManager.stop();</span>
+<span class="nc" id="L246">                game.setScreen(new GameScreen(game, gameManager.getDifficulty()));</span>
+<span class="nc" id="L247">                SfxMusic.gameMusic.stop();</span>
+<span class="nc" id="L248">            }</span>
+        });
+<span class="nc" id="L250">        pauseMenu.addActor(restartButton);</span>
+
+<span class="nc" id="L252">        TextButton quitButton = new TextButton(&quot;Quit&quot;, skin);</span>
+<span class="nc" id="L253">        quitButton.setSize(BUTTON_WIDTH, BUTTON_HEIGHT);</span>
+<span class="nc" id="L254">        quitButton.setPosition(</span>
+                60 + BUTTON_WIDTH * 2,
+<span class="nc" id="L256">                stage.getHeight() - 20 - BUTTON_HEIGHT);</span>
+<span class="nc" id="L257">        quitButton.addListener(new ClickListener() {</span>
+            @Override
+            public void clicked(InputEvent event, float x, float y) {
+<span class="nc" id="L260">                SfxMusic.gameMusic.stop();</span>
+<span class="nc" id="L261">                gameManager.stop();</span>
+<span class="nc" id="L262">                game.setScreen(new TitleScreen(game));</span>
+<span class="nc" id="L263">            }</span>
+        });
+<span class="nc" id="L265">        pauseMenu.addActor(quitButton);</span>
+
+<span class="nc" id="L267">        pauseMenu.setVisible(false);</span>
+<span class="nc" id="L268">        stage.addActor(pauseMenu);</span>
+
+<span class="nc" id="L270">        stage.addListener(new InputListener() {</span>
+            @Override
+            public boolean keyDown(InputEvent event, int keycode) {
+<span class="nc bnc" id="L273" title="All 2 branches missed.">                if (bossIntro.isVisible()) {</span>
+<span class="nc" id="L274">                    return true;</span>
+                }
+<span class="nc bnc" id="L276" title="All 2 branches missed.">                if (keycode != Input.Keys.ESCAPE) {</span>
+<span class="nc" id="L277">                    return false;</span>
+                }
+<span class="nc" id="L279">                gameManager.toggleRunning();</span>
+<span class="nc bnc" id="L280" title="All 2 branches missed.">                if (gameManager.isRunning()) {</span>
+<span class="nc" id="L281">                    SfxMusic.gameMusic.play();</span>
+                } else {
+<span class="nc" id="L283">                    SfxMusic.gameMusic.pause();</span>
+                }
+<span class="nc" id="L285">                return false;</span>
+            }
+        });
+
+<span class="nc" id="L289">        InputAdapter inventoryScroll = new InputAdapter() {</span>
+            @Override
+            public boolean scrolled(float amountX, float amountY) {
+<span class="nc bnc" id="L292" title="All 4 branches missed.">                if (!gameManager.isRunning() || amountY == 0) {</span>
+<span class="nc" id="L293">                    return false;</span>
+                }
+
+<span class="nc" id="L296">                Student student = gameManager.getStudent();</span>
+<span class="nc" id="L297">                int slot = student.getSelectedSlot();</span>
+<span class="nc bnc" id="L298" title="All 2 branches missed.">                int direction = amountY &gt; 0 ? 1 : -1;</span>
+<span class="nc" id="L299">                int slotCount = Student.MAX_INVENTORY_SIZE;</span>
+
+<span class="nc bnc" id="L301" title="All 2 branches missed.">                for (int checked = 0; checked &lt; slotCount; checked++) {</span>
+<span class="nc" id="L302">                    slot = Math.floorMod(slot + direction, slotCount);</span>
+
+<span class="nc bnc" id="L304" title="All 2 branches missed.">                    if (student.getItem(slot) != null) {</span>
+<span class="nc" id="L305">                        student.selectedSlot(slot);</span>
+<span class="nc" id="L306">                        return true;</span>
+                    }
+                }
+
+<span class="nc" id="L310">                return false;</span>
+            }
+        };
+
+<span class="nc" id="L314">        Gdx.input.setInputProcessor(new InputMultiplexer(stage, inventoryScroll));</span>
+<span class="nc" id="L315">        createBossIntroduction();</span>
+<span class="nc" id="L316">    }</span>
+
+    /**
+     * Renders the game screen. Handles game over transition, UI updates and
+     * pause menu, leaves ticks and drawing to the {@link GameManager}
+     */
+    @Override
+    public void render(float delta) {
+
+<span class="nc bnc" id="L325" title="All 2 branches missed.">        if (gameManager.gameOver()) {</span>
+<span class="nc" id="L326">            gameManager.stop();</span>
+<span class="nc" id="L327">            SfxMusic.gameMusic.stop();</span>
+<span class="nc" id="L328">            game.setScreen(new EndScreen(game, gameManager));</span>
+<span class="nc" id="L329">            return;</span>
+        }
+
+<span class="nc" id="L332">        delta = Math.min(delta, 1f / 30f);</span>
+<span class="nc bnc" id="L333" title="All 2 branches missed.">        if (gameManager.isRunning()) {</span>
+<span class="nc" id="L334">            Vector2 mouse = stage.screenToStageCoordinates(new Vector2(Gdx.input.getX(), Gdx.input.getY()));</span>
+<span class="nc bnc" id="L335" title="All 2 branches missed.">            gameManager.setMouseOverUi(stage.hit(mouse.x, mouse.y, true) != null);</span>
+<span class="nc" id="L336">            gameManager.tick(delta);</span>
+        }
+
+<span class="nc" id="L339">        showBossIntroductionIfNeeded();</span>
+
+<span class="nc" id="L341">        float remainingTime = gameManager.getRemainingTime();</span>
+<span class="nc" id="L342">        int minutes = (int) remainingTime / 60;</span>
+<span class="nc" id="L343">        int seconds = (int) remainingTime % 60;</span>
+<span class="nc" id="L344">        timerLabel.setText(String.format(&quot;Time: %02d:%02d&quot;, minutes, seconds));</span>
+<span class="nc" id="L345">        bar.setValue(gameManager.getStudent().getSanity());</span>
+<span class="nc" id="L346">        updateCounters();</span>
+
+        // Assessment 2 extension: refresh wave progress.
+<span class="nc" id="L349">        updateWaveProgress();</span>
+<span class="nc" id="L350">        updatePowerUpHud();</span>
+<span class="nc" id="L351">        updateNotificationHud(delta);</span>
+<span class="nc" id="L352">        updateBossCombatHud(delta);</span>
+
+<span class="nc" id="L354">        pauseMenu.setVisible(</span>
+<span class="nc bnc" id="L355" title="All 4 branches missed.">                !gameManager.isRunning() &amp;&amp; !bossIntro.isVisible());</span>
+<span class="nc" id="L356">        gameManager.render();</span>
+        // bringing back the UI after game is rendered
+<span class="nc" id="L358">        stage.getViewport().apply();</span>
+<span class="nc" id="L359">        super.render(delta);</span>
+
+<span class="nc" id="L361">    }</span>
+
+    /**
+     * Creates the final boss introduction overlay.
+     */
+    private void createBossIntroduction() {
+<span class="nc" id="L367">        bossIntro = new Group();</span>
+<span class="nc" id="L368">        bossIntro.setSize(stage.getWidth(), stage.getHeight());</span>
+
+<span class="nc" id="L370">        Texture backgroundTexture</span>
+<span class="nc" id="L371">                = skin.get(&quot;hud-notification-background&quot;, Texture.class);</span>
+
+        // Darken the gameplay area behind the introduction.
+<span class="nc" id="L374">        Image shade = new Image(backgroundTexture);</span>
+<span class="nc" id="L375">        shade.setSize(stage.getWidth(), stage.getHeight());</span>
+<span class="nc" id="L376">        shade.setColor(1f, 1f, 1f, 0.7f);</span>
+<span class="nc" id="L377">        shade.setTouchable(Touchable.enabled);</span>
+<span class="nc" id="L378">        bossIntro.addActor(shade);</span>
+
+<span class="nc" id="L380">        Table panel = new Table();</span>
+<span class="nc" id="L381">        panel.setBackground(new TextureRegionDrawable(</span>
+                new TextureRegion(backgroundTexture)));
+
+<span class="nc" id="L384">        panel.setSize(740f, 520f);</span>
+<span class="nc" id="L385">        panel.setPosition(</span>
+<span class="nc" id="L386">                (stage.getWidth() - 740f) / 2f,</span>
+<span class="nc" id="L387">                (stage.getHeight() - 520f) / 2f);</span>
+
+<span class="nc" id="L389">        panel.pad(30f);</span>
+
+<span class="nc" id="L391">        Label heading = createBossIntroLabel(</span>
+                &quot;ALL FIVE WAVES CLEARED!&quot;,
+<span class="nc" id="L393">                Color.valueOf(&quot;F4D06F&quot;), 1f);</span>
+
+<span class="nc" id="L395">        Label title = createBossIntroLabel(</span>
+                &quot;FINAL BOSS GOOSE&quot;,
+<span class="nc" id="L397">                Color.valueOf(&quot;FF8585&quot;), 1.8f);</span>
+
+<span class="nc" id="L399">        Label instructions = createBossIntroLabel(</span>
+                &quot;This is no ordinary goose!\n\n&quot;
+                + &quot;Select bread and throw it directly at the Boss Goose.\n&quot;
+                + &quot;Unlike regular geese, it will not follow bread thrown nearby.\n\n&quot;
+                + &quot;Collect more bread around campus when you run out.\n&quot;
+                + &quot;Keep moving and protect your sanity.&quot;,
+                Color.WHITE, 1f);
+
+<span class="nc" id="L407">        bossIntroDetails = createBossIntroLabel(</span>
+<span class="nc" id="L408">                &quot;&quot;, Color.valueOf(&quot;F4D06F&quot;), 1.1f);</span>
+
+<span class="nc" id="L410">        TextButton startButton</span>
+                = new TextButton(&quot;START BOSS FIGHT&quot;, skin);
+
+<span class="nc" id="L413">        startButton.addListener(new ClickListener() {</span>
+            @Override
+            public void clicked(InputEvent event, float x, float y) {
+<span class="nc" id="L416">                gameManager.acknowledgeBossIntroduction();</span>
+<span class="nc" id="L417">                bossIntro.setVisible(false);</span>
+
+<span class="nc bnc" id="L419" title="All 2 branches missed.">                if (!gameManager.isRunning()) {</span>
+<span class="nc" id="L420">                    gameManager.toggleRunning();</span>
+                }
+
+<span class="nc" id="L423">                SfxMusic.gameMusic.play();</span>
+<span class="nc" id="L424">            }</span>
+        });
+
+<span class="nc" id="L427">        Label footer = createBossIntroLabel(</span>
+                &quot;Gameplay is paused until you are ready.&quot;,
+                Color.LIGHT_GRAY, 0.8f);
+
+<span class="nc" id="L431">        panel.add(heading).width(650f).height(30f)</span>
+<span class="nc" id="L432">                .padBottom(8f).row();</span>
+
+<span class="nc" id="L434">        panel.add(title).width(650f).height(55f)</span>
+<span class="nc" id="L435">                .padBottom(15f).row();</span>
+
+<span class="nc" id="L437">        panel.add(instructions).width(650f).height(165f)</span>
+<span class="nc" id="L438">                .padBottom(15f).row();</span>
+
+<span class="nc" id="L440">        panel.add(bossIntroDetails).width(650f).height(60f)</span>
+<span class="nc" id="L441">                .padBottom(15f).row();</span>
+
+<span class="nc" id="L443">        panel.add(startButton).width(300f).height(55f)</span>
+<span class="nc" id="L444">                .padBottom(10f).row();</span>
+
+<span class="nc" id="L446">        panel.add(footer).width(650f).height(25f).row();</span>
+
+<span class="nc" id="L448">        bossIntro.addActor(panel);</span>
+<span class="nc" id="L449">        bossIntro.setVisible(false);</span>
+<span class="nc" id="L450">        stage.addActor(bossIntro);</span>
+<span class="nc" id="L451">    }</span>
+
+    /**
+     * Creates consistently styled introduction labels.
+     */
+    private Label createBossIntroLabel(
+            String text, Color color, float scale) {
+
+<span class="nc" id="L459">        Label label = new Label(text, skin);</span>
+<span class="nc" id="L460">        label.setColor(color);</span>
+<span class="nc" id="L461">        label.setFontScale(scale);</span>
+<span class="nc" id="L462">        label.setAlignment(Align.center);</span>
+<span class="nc" id="L463">        label.setWrap(true);</span>
+<span class="nc" id="L464">        label.setTouchable(Touchable.disabled);</span>
+
+<span class="nc" id="L466">        return label;</span>
+    }
+
+    /**
+     * Pauses gameplay when the final boss first appears.
+     */
+    private void showBossIntroductionIfNeeded() {
+<span class="nc bnc" id="L473" title="All 2 branches missed.">        if (!gameManager.isBossIntroductionPending()</span>
+<span class="nc bnc" id="L474" title="All 2 branches missed.">                || bossIntro.isVisible()) {</span>
+<span class="nc" id="L475">            return;</span>
+        }
+
+<span class="nc" id="L478">        int requiredHits</span>
+<span class="nc" id="L479">                = gameManager.getDifficulty().getBossHealth();</span>
+
+<span class="nc" id="L481">        int bossTime = (int) Math.ceil(</span>
+<span class="nc" id="L482">                gameManager.getFinalBossTimeRemaining());</span>
+
+<span class="nc" id="L484">        bossIntroDetails.setText(</span>
+                &quot;Required bread hits: &quot; + requiredHits
+                + &quot;\nTime available: &quot; + bossTime + &quot; seconds&quot;);
+
+<span class="nc bnc" id="L488" title="All 2 branches missed.">        if (gameManager.isRunning()) {</span>
+<span class="nc" id="L489">            gameManager.toggleRunning();</span>
+        }
+
+<span class="nc" id="L492">        SfxMusic.gameMusic.pause();</span>
+
+<span class="nc" id="L494">        bossIntro.setVisible(true);</span>
+<span class="nc" id="L495">        bossIntro.toFront();</span>
+<span class="nc" id="L496">    }</span>
+
+    /**
+     * Creates a readable notification with a dark background.
+     */
+    private Label createNotificationLabel(Color textColor) {
+<span class="nc" id="L502">        String textureName = &quot;hud-notification-background&quot;;</span>
+
+<span class="nc bnc" id="L504" title="All 2 branches missed.">        if (!skin.has(textureName, Texture.class)) {</span>
+<span class="nc" id="L505">            Pixmap pixmap = new Pixmap(1, 1, Pixmap.Format.RGBA8888);</span>
+<span class="nc" id="L506">            pixmap.setColor(0.05f, 0.05f, 0.05f, 0.85f);</span>
+<span class="nc" id="L507">            pixmap.fill();</span>
+
+<span class="nc" id="L509">            Texture texture = new Texture(pixmap);</span>
+<span class="nc" id="L510">            pixmap.dispose();</span>
+
+<span class="nc" id="L512">            skin.add(textureName, texture);</span>
+        }
+
+<span class="nc" id="L515">        Texture texture = skin.get(textureName, Texture.class);</span>
+
+<span class="nc" id="L517">        TextureRegionDrawable background</span>
+                = new TextureRegionDrawable(new TextureRegion(texture));
+
+<span class="nc" id="L520">        background.setLeftWidth(12);</span>
+<span class="nc" id="L521">        background.setRightWidth(12);</span>
+<span class="nc" id="L522">        background.setTopHeight(6);</span>
+<span class="nc" id="L523">        background.setBottomHeight(6);</span>
+
+<span class="nc" id="L525">        Label.LabelStyle style</span>
+<span class="nc" id="L526">                = new Label.LabelStyle(skin.get(Label.LabelStyle.class));</span>
+
+<span class="nc" id="L528">        style.background = background;</span>
+<span class="nc" id="L529">        style.fontColor = textColor;</span>
+
+<span class="nc" id="L531">        Label label = new Label(&quot;&quot;, style);</span>
+
+<span class="nc" id="L533">        label.setAlignment(Align.center);</span>
+<span class="nc" id="L534">        label.setFontScale(0.85f);</span>
+<span class="nc" id="L535">        label.setWrap(true);</span>
+<span class="nc" id="L536">        label.setTouchable(Touchable.disabled);</span>
+<span class="nc" id="L537">        label.setVisible(false);</span>
+
+<span class="nc" id="L539">        stage.addActor(label);</span>
+
+<span class="nc" id="L541">        return label;</span>
+    }
+
+    /**
+     * Updates the final boss health bar and successful hit feedback.
+     */
+    private void updateBossCombatHud(float delta) {
+<span class="nc" id="L548">        boolean active = gameManager.isFinalBossActive();</span>
+<span class="nc" id="L549">        boolean running = gameManager.isRunning();</span>
+
+<span class="nc bnc" id="L551" title="All 2 branches missed.">        if (!active) {</span>
+<span class="nc" id="L552">            bossHealthBar.setVisible(false);</span>
+<span class="nc" id="L553">            bossHitNotice.setVisible(false);</span>
+
+<span class="nc" id="L555">            previousBossHealth = -1;</span>
+<span class="nc" id="L556">            bossHitNoticeTimer = 0f;</span>
+<span class="nc" id="L557">            return;</span>
+        }
+
+<span class="nc" id="L560">        int currentHealth = gameManager.getFinalBossHealth();</span>
+
+<span class="nc" id="L562">        bossHealthBar.setValue(currentHealth);</span>
+
+<span class="nc bnc" id="L564" title="All 2 branches missed.">        if (running) {</span>
+<span class="nc" id="L565">            bossHitNoticeTimer = Math.max(</span>
+                    0f, bossHitNoticeTimer - delta);
+
+            // Detect a successful bread hit.
+<span class="nc bnc" id="L569" title="All 4 branches missed.">            if (previousBossHealth &gt;= 0</span>
+                    &amp;&amp; currentHealth &lt; previousBossHealth) {
+<span class="nc" id="L571">                bossHitNoticeTimer = 1.2f;</span>
+            }
+        }
+
+<span class="nc" id="L575">        previousBossHealth = currentHealth;</span>
+
+<span class="nc" id="L577">        bossHealthBar.setVisible(running);</span>
+<span class="nc bnc" id="L578" title="All 4 branches missed.">        bossHitNotice.setVisible(</span>
+                running &amp;&amp; bossHitNoticeTimer &gt; 0f);
+
+        // Position the bar immediately beneath the boss notification.
+<span class="nc" id="L582">        float width = bossNotice.getWidth();</span>
+<span class="nc" id="L583">        float x = bossNotice.getX();</span>
+
+<span class="nc" id="L585">        float barY = bossNotice.getY() - 28f;</span>
+
+<span class="nc" id="L587">        bossHealthBar.setBounds(x, barY, width, 20f);</span>
+
+<span class="nc" id="L589">        bossHitNotice.setBounds(</span>
+                x, barY - 48f, width, 40f);
+<span class="nc" id="L591">    }</span>
+
+    /**
+     * Updates and positions notifications beneath the timer.
+     */
+    private void updateNotificationHud(float delta) {
+<span class="nc" id="L597">        String eventMessage = gameManager.getEventMessage();</span>
+
+<span class="nc bnc" id="L599" title="All 2 branches missed.">        if (gameManager.isRunning()) {</span>
+<span class="nc" id="L600">            eventNoticeTime = Math.max(0f, eventNoticeTime - delta);</span>
+        }
+
+        // Keep new event messages visible for at least four seconds.
+<span class="nc bnc" id="L604" title="All 2 branches missed.">        if (!eventMessage.isEmpty()</span>
+<span class="nc bnc" id="L605" title="All 2 branches missed.">                &amp;&amp; !eventMessage.equals(lastEventMessage)) {</span>
+<span class="nc" id="L606">            eventNotice.setText(eventMessage);</span>
+<span class="nc" id="L607">            eventNoticeTime = 4f;</span>
+        }
+
+<span class="nc" id="L610">        lastEventMessage = eventMessage;</span>
+
+<span class="nc" id="L612">        String waveMessage = gameManager.getWaveMessage();</span>
+<span class="nc" id="L613">        String bossStatus = gameManager.getBossStatus();</span>
+
+<span class="nc" id="L615">        waveNotice.setText(waveMessage);</span>
+<span class="nc" id="L616">        bossNotice.setText(bossStatus);</span>
+
+<span class="nc" id="L618">        boolean running = gameManager.isRunning();</span>
+
+<span class="nc bnc" id="L620" title="All 4 branches missed.">        waveNotice.setVisible(running &amp;&amp; !waveMessage.isEmpty());</span>
+
+<span class="nc bnc" id="L622" title="All 2 branches missed.">        eventNotice.setVisible(running</span>
+<span class="nc bnc" id="L623" title="All 4 branches missed.">                &amp;&amp; (!eventMessage.isEmpty() || eventNoticeTime &gt; 0f));</span>
+
+<span class="nc bnc" id="L625" title="All 4 branches missed.">        bossNotice.setVisible(running &amp;&amp; !bossStatus.isEmpty());</span>
+<span class="nc bnc" id="L626" title="All 2 branches missed.">        inventoryNotice.setVisible(</span>
+<span class="nc bnc" id="L627" title="All 2 branches missed.">                running &amp;&amp; gameManager.isInventoryFullWarningActive());</span>
+
+<span class="nc" id="L629">        float screenWidth = stage.getWidth();</span>
+<span class="nc" id="L630">        float screenHeight = stage.getHeight();</span>
+
+        // Centre the timer independently of the notifications.
+<span class="nc" id="L633">        timerLabel.setBounds(</span>
+                screenWidth / 2f - 150f,
+                screenHeight - 60f,
+                300f,
+                40f);
+
+<span class="nc" id="L639">        timerLabel.setAlignment(Align.center);</span>
+
+<span class="nc" id="L641">        float width = Math.min(620f, screenWidth * 0.42f);</span>
+<span class="nc" id="L642">        float x = (screenWidth - width) / 2f;</span>
+<span class="nc" id="L643">        float top = screenHeight - 75f;</span>
+
+<span class="nc" id="L645">        Label[] notifications = {</span>
+            inventoryNotice,
+            waveNotice,
+            eventNotice,
+            bossNotice
+        };
+
+<span class="nc bnc" id="L652" title="All 2 branches missed.">        for (Label notice : notifications) {</span>
+<span class="nc bnc" id="L653" title="All 2 branches missed.">            if (!notice.isVisible()) {</span>
+<span class="nc" id="L654">                continue;</span>
+            }
+
+<span class="nc bnc" id="L657" title="All 2 branches missed.">            float height = notice == eventNotice ? 68f : 48f;</span>
+
+<span class="nc" id="L659">            notice.setBounds(x, top - height, width, height);</span>
+
+<span class="nc" id="L661">            top -= height + 8f;</span>
+        }
+<span class="nc" id="L663">    }</span>
+
+    /**
+     * Updates text labels displaying current count of items used and events
+     * triggered
+     */
+    private void updateCounters() {
+<span class="nc" id="L670">        itemsLabel.setText(&quot;Items used: &quot; + gameManager.getItemsUsed());</span>
+<span class="nc" id="L671">        eventsLabel.setText(&quot;Events found: &quot; + gameManager.getEventsTriggered() + &quot;/&quot; + gameManager.getEventCount());</span>
+<span class="nc" id="L672">    }</span>
+
+    /**
+     * Assessment 2 extension. Displays active power-ups and remaining
+     * durations.
+     */
+    private void updatePowerUpHud() {
+<span class="nc" id="L679">        Student student = gameManager.getStudent();</span>
+<span class="nc" id="L680">        StringBuilder status = new StringBuilder();</span>
+
+<span class="nc bnc" id="L682" title="All 2 branches missed.">        if (student.getSpeedBoostTimer() &gt; 0.0f) {</span>
+<span class="nc" id="L683">            status.append(&quot;Speed Boost: &quot;)</span>
+<span class="nc" id="L684">                    .append((int) Math.ceil(student.getSpeedBoostTimer()))</span>
+<span class="nc" id="L685">                    .append(&quot;s\n&quot;);</span>
+        }
+
+<span class="nc bnc" id="L688" title="All 2 branches missed.">        if (student.getDoubleShotTimer() &gt; 0.0f) {</span>
+<span class="nc" id="L689">            status.append(&quot;Bread Double Shot: &quot;)</span>
+<span class="nc" id="L690">                    .append((int) Math.ceil(student.getDoubleShotTimer()))</span>
+<span class="nc" id="L691">                    .append(&quot;s\n&quot;);</span>
+        }
+
+<span class="nc bnc" id="L694" title="All 2 branches missed.">        if (student.getRepellentTimer() &gt; 0.0f) {</span>
+<span class="nc" id="L695">            status.append(&quot;Goose Repellent: &quot;)</span>
+<span class="nc" id="L696">                    .append((int) Math.ceil(student.getRepellentTimer()))</span>
+<span class="nc" id="L697">                    .append(&quot;s\n&quot;);</span>
+        }
+
+<span class="nc bnc" id="L700" title="All 2 branches missed.">        if (student.getProtectionTimer() &gt; 0.0f) {</span>
+<span class="nc" id="L701">            status.append(&quot;Immunity: &quot;)</span>
+<span class="nc" id="L702">                    .append((int) Math.ceil(student.getProtectionTimer()))</span>
+<span class="nc" id="L703">                    .append(&quot;s\n&quot;);</span>
+        }
+
+<span class="nc" id="L706">        powerUpLabel.setText(status.toString().trim());</span>
+<span class="nc" id="L707">    }</span>
+
+    /**
+     * Assessment 2 extension. Updates the current wave and total goose
+     * dispersal progress.
+     */
+    private void updateWaveProgress() {
+<span class="nc" id="L714">        waveProgressLabel.setText(</span>
+<span class="nc" id="L715">                &quot;Wave: &quot; + gameManager.getWaveNumber()</span>
+<span class="nc" id="L716">                + &quot;/&quot; + gameManager.getDifficulty().getWaveCount()</span>
+<span class="nc" id="L717">                + &quot;\nGeese dispersed: &quot; + gameManager.getGeeseDispersed()</span>
+<span class="nc" id="L718">                + &quot;/&quot; + gameManager.getRequiredGeese());</span>
+<span class="nc" id="L719">    }</span>
+
+    /**
+     * Called when application is resized, updates viewport of the
+     * {@link GameManager}
+     *
+     * @param width New width in pixels
+     * @param height New height in pixels
+     */
+    @Override
+    public void resize(int width, int height) {
+<span class="nc bnc" id="L730" title="All 4 branches missed.">        if (width &lt;= 0 || height &lt;= 0) {</span>
+<span class="nc" id="L731">            return;</span>
+        }
+<span class="nc" id="L733">        super.resize(width, height);</span>
+<span class="nc" id="L734">        gameManager.viewport.update(width, height, true);</span>
+<span class="nc" id="L735">    }</span>
+
+    /**
+     * Called when the application is minimised, pauses music
+     */
+    @Override
+    public void pause() {
+<span class="nc" id="L742">        super.pause();</span>
+<span class="nc" id="L743">        gameManager.pause();</span>
+<span class="nc" id="L744">        SfxMusic.gameMusic.pause();</span>
+<span class="nc" id="L745">    }</span>
+
+    /**
+     * Called when the application is refocused, resumes music
+     */
+    @Override
+    public void resume() {
+<span class="nc" id="L752">        super.resume();</span>
+<span class="nc bnc" id="L753" title="All 2 branches missed.">        if (gameManager.isRunning()) {</span>
+<span class="nc" id="L754">            gameManager.resume();</span>
+<span class="nc" id="L755">            SfxMusic.gameMusic.play();</span>
+        }
+<span class="nc" id="L757">    }</span>
+
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>
