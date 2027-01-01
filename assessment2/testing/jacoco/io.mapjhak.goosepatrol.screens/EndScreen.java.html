@@ -1,0 +1,296 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EndScreen.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">core</a> &gt; <a href="index.source.html" class="el_package">io.mapjhak.goosepatrol.screens</a> &gt; <span class="el_source">EndScreen.java</span></div><h1>EndScreen.java</h1><pre class="source lang-java linenums">package io.mapjhak.goosepatrol.screens;
+
+import java.util.List;
+
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.scenes.scene2d.InputEvent;
+import com.badlogic.gdx.scenes.scene2d.ui.Label;
+import com.badlogic.gdx.scenes.scene2d.ui.Table;
+import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
+import com.badlogic.gdx.scenes.scene2d.ui.TextField;
+import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
+import com.badlogic.gdx.utils.ScreenUtils;
+
+import io.mapjhak.goosepatrol.Main;
+import io.mapjhak.goosepatrol.components.ItemType;
+import io.mapjhak.goosepatrol.managers.AchievementManager;
+import io.mapjhak.goosepatrol.managers.DebugManager;
+import io.mapjhak.goosepatrol.managers.GameManager;
+import io.mapjhak.goosepatrol.managers.LeaderboardManager;
+
+/**
+ * Screen displayed at the end of the game. Shows the player's items used and
+ * score and gives the option to Play again or return to the main menu.
+ */
+public class EndScreen extends ScreenAdapter {
+
+    /**
+     * Constructs the End Screen
+     *
+     * @param game        The {@link io.mapjhak.goosepatrol.Main} instance, used for
+     *                    screen transitions
+     * @param gameManager The
+     *                    {@link io.mapjhak.goosepatrol.managers.GooseManager} with
+     *                    all the data to
+     *                    show
+     */
+    public EndScreen(Main game, GameManager gameManager) {
+<span class="nc" id="L38">        super(game);</span>
+<span class="nc" id="L39">        this.gameManager = gameManager;</span>
+<span class="nc" id="L40">    }</span>
+
+    /**
+     * Called when this screen becomes the current screen of the game.
+     * Initialises the UI stage including game over message, game stats and nav
+     * buttons
+     */
+    @Override
+    public void show() {
+<span class="nc" id="L49">        super.show();</span>
+
+        if (DebugManager.debugMode) {
+            System.out.println(&quot;Items used: &quot; + gameManager.getItemsUsed());
+            System.out.println(&quot;Bread used: &quot; + gameManager.getItemsUsed(ItemType.SLICE_OF_BREAD));
+            System.out.println(&quot;Rubber chickens used: &quot; + gameManager.getItemsUsed(ItemType.RUBBER_CHICKEN));
+            System.out
+                    .println(&quot;Events found: &quot; + gameManager.getEventsTriggered() + &quot; / &quot; + gameManager.getEventCount());
+            System.out.println(&quot;Event score: &quot; + gameManager.getEventScore());
+        }
+
+<span class="nc" id="L60">        Label.LabelStyle titleStyle = new Label.LabelStyle(skin.getFont(&quot;LilitaOne32px&quot;), Color.WHITE);</span>
+<span class="nc" id="L61">        Label titleLabel = new Label(gameManager.getEndMessage(), titleStyle);</span>
+<span class="nc" id="L62">        titleLabel.setPosition((stage.getWidth() - titleLabel.getWidth()) / 2f, 650);</span>
+<span class="nc" id="L63">        stage.addActor(titleLabel);</span>
+
+<span class="nc" id="L65">        addCentredLabel(&quot;Items used: &quot; + gameManager.getItemsUsed(), 560);</span>
+<span class="nc" id="L66">        addCentredLabel(&quot;Bread used: &quot; + gameManager.getItemsUsed(ItemType.SLICE_OF_BREAD), 520);</span>
+<span class="nc" id="L67">        addCentredLabel(&quot;Rubber chickens used: &quot; + gameManager.getItemsUsed(ItemType.RUBBER_CHICKEN), 480);</span>
+<span class="nc" id="L68">        addCentredLabel(&quot;Events found: &quot; + gameManager.getEventsTriggered() + &quot; / &quot; + gameManager.getEventCount(), 440);</span>
+<span class="nc" id="L69">        addCentredLabel(&quot;Event score: &quot; + gameManager.getEventScore(), 400);</span>
+
+        // Assessment 2 extension: display final goose progress.
+<span class="nc" id="L72">        addCentredLabel(</span>
+<span class="nc" id="L73">                &quot;Geese dispersed: &quot; + gameManager.getGeeseFed()</span>
+<span class="nc" id="L74">                        + &quot; / &quot; + gameManager.getRequiredGeese(),</span>
+                360);
+
+        // Assessment 2 extension: display earned achievements.
+<span class="nc" id="L78">        displayAchievements();</span>
+
+        // Assessment 2 extension: display final scoring breakdown.
+<span class="nc" id="L81">        displayScoreBreakdown();</span>
+
+<span class="nc" id="L83">        TextButton playAgainButton = new TextButton(&quot;Play Again&quot;, skin);</span>
+<span class="nc" id="L84">        playAgainButton.setSize(BUTTON_WIDTH, BUTTON_HEIGHT);</span>
+<span class="nc" id="L85">        playAgainButton.setPosition(stage.getWidth() / 2f - BUTTON_WIDTH - 10, 280);</span>
+<span class="nc" id="L86">        playAgainButton.addListener(new ClickListener() {</span>
+            @Override
+            public void clicked(InputEvent event, float x, float y) {
+                // Assessment 2 extension: preserve selected difficulty.
+<span class="nc" id="L90">                game.setScreen(new GameScreen(game, gameManager.getDifficulty()));</span>
+<span class="nc" id="L91">            }</span>
+        });
+<span class="nc" id="L93">        stage.addActor(playAgainButton);</span>
+
+<span class="nc" id="L95">        TextButton menuButton = new TextButton(&quot;Main Menu&quot;, skin);</span>
+<span class="nc" id="L96">        menuButton.setSize(BUTTON_WIDTH, BUTTON_HEIGHT);</span>
+<span class="nc" id="L97">        menuButton.setPosition(stage.getWidth() / 2f + 10, 280);</span>
+<span class="nc" id="L98">        menuButton.addListener(new ClickListener() {</span>
+            @Override
+            public void clicked(InputEvent event, float x, float y) {
+<span class="nc" id="L101">                game.setScreen(new TitleScreen(game));</span>
+<span class="nc" id="L102">            }</span>
+        });
+<span class="nc" id="L104">        stage.addActor(menuButton);</span>
+
+        // Assessment 2 extension: leaderboard name entry.
+<span class="nc" id="L107">        addCentredLabel(&quot;Enter your name:&quot;, 230);</span>
+
+<span class="nc" id="L109">        TextField.TextFieldStyle nameStyle = new TextField.TextFieldStyle();</span>
+
+<span class="nc" id="L111">        nameStyle.font = skin.getFont(&quot;LilitaOne20px&quot;);</span>
+<span class="nc" id="L112">        nameStyle.fontColor = Color.WHITE;</span>
+<span class="nc" id="L113">        nameStyle.background = skin.getDrawable(&quot;button-normal&quot;);</span>
+
+<span class="nc" id="L115">        nameStyle.cursor = skin.newDrawable(&quot;healthfront&quot;);</span>
+<span class="nc" id="L116">        nameStyle.cursor.setMinWidth(2);</span>
+
+<span class="nc" id="L118">        TextField nameField = new TextField(&quot;&quot;, nameStyle);</span>
+
+<span class="nc" id="L120">        nameField.setMessageText(&quot;Player name&quot;);</span>
+<span class="nc" id="L121">        nameField.setMaxLength(20);</span>
+<span class="nc" id="L122">        nameField.setSize(300, 50);</span>
+
+<span class="nc" id="L124">        nameField.setPosition(</span>
+<span class="nc" id="L125">                (stage.getWidth() - 300) / 2f, 170);</span>
+
+<span class="nc" id="L127">        stage.addActor(nameField);</span>
+
+        // Submit the player's score.
+<span class="nc" id="L130">        TextButton submitScoreButton = new TextButton(&quot;Submit Score&quot;, skin);</span>
+
+<span class="nc" id="L132">        submitScoreButton.setSize(220, BUTTON_HEIGHT);</span>
+
+<span class="nc" id="L134">        submitScoreButton.setPosition(</span>
+<span class="nc" id="L135">                (stage.getWidth() - 220) / 2f, 100);</span>
+
+<span class="nc" id="L137">        submitScoreButton.addListener(new ClickListener() {</span>
+            @Override
+            public void clicked(InputEvent event, float x, float y) {
+
+<span class="nc bnc" id="L141" title="All 2 branches missed.">                if (submitScoreButton.isDisabled()) {</span>
+<span class="nc" id="L142">                    return;</span>
+                }
+
+<span class="nc" id="L145">                String playerName = nameField.getText().trim();</span>
+
+<span class="nc bnc" id="L147" title="All 2 branches missed.">                if (playerName.isEmpty()) {</span>
+<span class="nc" id="L148">                    submitScoreButton.setText(&quot;Enter a name&quot;);</span>
+<span class="nc" id="L149">                    stage.setKeyboardFocus(nameField);</span>
+<span class="nc" id="L150">                    return;</span>
+                }
+
+<span class="nc" id="L153">                LeaderboardManager leaderboard = new LeaderboardManager();</span>
+
+<span class="nc" id="L155">                leaderboard.addScore(</span>
+                        playerName,
+<span class="nc" id="L157">                        gameManager.getFinalScore());</span>
+
+<span class="nc" id="L159">                submitScoreButton.setText(&quot;Score Saved!&quot;);</span>
+<span class="nc" id="L160">                submitScoreButton.setDisabled(true);</span>
+<span class="nc" id="L161">                nameField.setDisabled(true);</span>
+
+<span class="nc" id="L163">                stage.setKeyboardFocus(null);</span>
+<span class="nc" id="L164">            }</span>
+        });
+
+<span class="nc" id="L167">        stage.addActor(submitScoreButton);</span>
+<span class="nc" id="L168">    }</span>
+
+    /**
+     * Assessment 2 extension: displays the breakdown of the player's final
+     * score.
+     */
+    private void displayScoreBreakdown() {
+<span class="nc" id="L175">        Table scoreTable = new Table();</span>
+
+<span class="nc" id="L177">        scoreTable.setSize(320, 400);</span>
+<span class="nc" id="L178">        scoreTable.setPosition(40, 220);</span>
+<span class="nc" id="L179">        scoreTable.top().left();</span>
+
+<span class="nc" id="L181">        scoreTable.defaults().left().padBottom(10);</span>
+
+<span class="nc" id="L183">        Label heading = new Label(&quot;Score Breakdown&quot;, skin);</span>
+<span class="nc" id="L184">        heading.setColor(Color.GOLD);</span>
+
+<span class="nc" id="L186">        scoreTable.add(heading);</span>
+<span class="nc" id="L187">        scoreTable.row();</span>
+
+<span class="nc" id="L189">        String[] scoreDetails = {</span>
+<span class="nc" id="L190">                &quot;Item score: &quot; + gameManager.getItemScore(),</span>
+<span class="nc" id="L191">                &quot;Goose feeding: &quot; + gameManager.getGooseScore(),</span>
+<span class="nc" id="L192">                &quot;Distraction: &quot; + gameManager.getDistractionScore(),</span>
+<span class="nc" id="L193">                &quot;Hidden events: &quot; + gameManager.getEventScore(),</span>
+<span class="nc" id="L194">                &quot;Boss score: &quot; + gameManager.getBossScore(),</span>
+<span class="nc" id="L195">                &quot;Achievements: &quot; + gameManager.getAchievementBonus(),</span>
+<span class="nc" id="L196">                &quot;Time bonus: &quot; + gameManager.getTimeBonus(),</span>
+<span class="nc" id="L197">                &quot;Multiplier: x&quot; + gameManager.getScoreMultiplier()</span>
+        };
+
+<span class="nc bnc" id="L200" title="All 2 branches missed.">        for (String detail : scoreDetails) {</span>
+<span class="nc" id="L201">            scoreTable.add(new Label(detail, skin));</span>
+<span class="nc" id="L202">            scoreTable.row();</span>
+        }
+
+<span class="nc" id="L205">        stage.addActor(scoreTable);</span>
+
+<span class="nc" id="L207">        Label.LabelStyle finalScoreStyle = new Label.LabelStyle(</span>
+<span class="nc" id="L208">                skin.getFont(&quot;LilitaOne32px&quot;), Color.GOLD);</span>
+
+<span class="nc" id="L210">        Label finalScoreLabel = new Label(</span>
+<span class="nc" id="L211">                &quot;Final Score: &quot; + gameManager.getFinalScore(),</span>
+                finalScoreStyle);
+
+<span class="nc" id="L214">        finalScoreLabel.setPosition(</span>
+<span class="nc" id="L215">                (stage.getWidth() - finalScoreLabel.getWidth()) / 2f,</span>
+                740);
+
+<span class="nc" id="L218">        stage.addActor(finalScoreLabel);</span>
+<span class="nc" id="L219">    }</span>
+
+    /**
+     * Assessment 2 extension: displays achievements and their bonus points at
+     * the end of the game.
+     */
+    private void displayAchievements() {
+
+<span class="nc" id="L227">        List&lt;AchievementManager.Achievement&gt; achievements = gameManager.getAchievements();</span>
+
+<span class="nc" id="L229">        Table achievementTable = new Table();</span>
+
+<span class="nc" id="L231">        achievementTable.setSize(330, 320);</span>
+<span class="nc" id="L232">        achievementTable.setPosition(850, 300);</span>
+<span class="nc" id="L233">        achievementTable.top().left();</span>
+
+<span class="nc" id="L235">        achievementTable.defaults().left().padBottom(10);</span>
+
+<span class="nc" id="L237">        Label heading = new Label(&quot;Achievements&quot;, skin);</span>
+<span class="nc" id="L238">        heading.setColor(Color.GOLD);</span>
+
+<span class="nc" id="L240">        achievementTable.add(heading);</span>
+<span class="nc" id="L241">        achievementTable.row();</span>
+
+<span class="nc bnc" id="L243" title="All 2 branches missed.">        if (achievements.isEmpty()) {</span>
+<span class="nc" id="L244">            achievementTable.add(</span>
+                    new Label(&quot;No achievements earned&quot;, skin));
+<span class="nc" id="L246">            achievementTable.row();</span>
+        }
+
+<span class="nc bnc" id="L249" title="All 2 branches missed.">        for (AchievementManager.Achievement achievement : achievements) {</span>
+
+<span class="nc" id="L251">            Label achievementLabel = new Label(</span>
+                    achievement.name + &quot; | +&quot; + achievement.bonus,
+                    skin);
+
+<span class="nc" id="L255">            achievementLabel.setWrap(true);</span>
+
+<span class="nc" id="L257">            achievementTable.add(achievementLabel).width(330);</span>
+<span class="nc" id="L258">            achievementTable.row();</span>
+<span class="nc" id="L259">        }</span>
+
+<span class="nc" id="L261">        Label bonusLabel = new Label(</span>
+                &quot;Achievement bonus: +&quot;
+<span class="nc" id="L263">                        + gameManager.getAchievementBonus(),</span>
+                skin);
+
+<span class="nc" id="L266">        bonusLabel.setColor(Color.GOLD);</span>
+
+<span class="nc" id="L268">        achievementTable.add(bonusLabel).padTop(15);</span>
+
+<span class="nc" id="L270">        stage.addActor(achievementTable);</span>
+<span class="nc" id="L271">    }</span>
+
+    /**
+     * Helper Method to add a horizontally centred label
+     *
+     * @param text The Text to display.
+     * @param y    The y-cord of the label.
+     */
+    private void addCentredLabel(String text, float y) {
+<span class="nc" id="L280">        Label label = new Label(text, skin);</span>
+<span class="nc" id="L281">        label.setPosition((stage.getWidth() - label.getWidth()) / 2f, y);</span>
+<span class="nc" id="L282">        stage.addActor(label);</span>
+<span class="nc" id="L283">    }</span>
+
+    /**
+     * Renders the screen. Clears the background to black before rendering ui
+     *
+     * @param delta The time in seconds since the last render.
+     */
+    @Override
+    public void render(float delta) {
+<span class="nc" id="L292">        ScreenUtils.clear(Color.BLACK);</span>
+<span class="nc" id="L293">        super.render(delta);</span>
+<span class="nc" id="L294">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

@@ -1,0 +1,293 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GooseNavigationGrid.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">core</a> &gt; <a href="index.source.html" class="el_package">io.mapjhak.goosepatrol.components</a> &gt; <span class="el_source">GooseNavigationGrid.java</span></div><h1>GooseNavigationGrid.java</h1><pre class="source lang-java linenums">package io.mapjhak.goosepatrol.components;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+import java.util.PriorityQueue;
+
+import com.badlogic.gdx.math.Circle;
+import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.math.Vector2;
+
+/**
+ * Assessment 2 addition. Provides obstacle-aware navigation for regular geese
+ * and the Boss Goose using map collision information.
+ *
+ * Walkable positions and movement links are precomputed to reduce repeated
+ * collision checks during gameplay. Grid spacing adapts to the goose's
+ * collision radius.
+ *
+ * Supports FR_GEESE_NAVIGATION and QR_NAVIGATION_RELIABILITY.
+ */
+public class GooseNavigationGrid {
+
+    private static final float TILE_SIZE = 16f;
+    private final float spacing;
+    private final float offset;
+<span class="fc" id="L29">    private static final int[][] DIRECTIONS = {</span>
+        {1, 0}, {-1, 0}, {0, 1}, {0, -1}
+    };
+
+<span class="fc" id="L33">    private record SearchNode(</span>
+            int x, int y, int steps, int priority, SearchNode previous) {
+
+    }
+
+    private final GameMap map;
+    private final float gooseRadius;
+    private final boolean[][] walkable;
+    private final boolean[][] east;
+    private final boolean[][] north;
+
+<span class="fc" id="L44">    public GooseNavigationGrid(GameMap map, float gooseRadius) {</span>
+<span class="fc" id="L45">        this.map = map;</span>
+<span class="fc" id="L46">        this.gooseRadius = gooseRadius;</span>
+
+        // The boss needs points between tile centres to fit down narrow paths.
+<span class="fc bfc" id="L49" title="All 2 branches covered.">        boolean widerThanTile = gooseRadius * 2f &gt; TILE_SIZE;</span>
+<span class="fc bfc" id="L50" title="All 2 branches covered.">        spacing = widerThanTile ? TILE_SIZE / 2f : TILE_SIZE;</span>
+<span class="fc bfc" id="L51" title="All 2 branches covered.">        offset = widerThanTile ? 0f : TILE_SIZE / 2f;</span>
+
+<span class="fc" id="L53">        int columns = MathUtils.ceil(map.getWidth() / spacing);</span>
+<span class="fc" id="L54">        int rows = MathUtils.ceil(map.getHeight() / spacing);</span>
+<span class="fc" id="L55">        walkable = new boolean[columns][rows];</span>
+
+<span class="fc" id="L57">        Circle hitbox = new Circle(0f, 0f, gooseRadius);</span>
+
+<span class="fc bfc" id="L59" title="All 2 branches covered.">        for (int x = 0; x &lt; columns; x++) {</span>
+<span class="fc bfc" id="L60" title="All 2 branches covered.">            for (int y = 0; y &lt; rows; y++) {</span>
+<span class="fc" id="L61">                hitbox.setPosition(</span>
+<span class="fc" id="L62">                        coordinate(x),</span>
+<span class="fc" id="L63">                        coordinate(y));</span>
+
+                // The map returns true when the goose fits here.
+<span class="fc" id="L66">                walkable[x][y] = map.isValidPosition(hitbox);</span>
+            }
+        }
+
+        // Walls stay put, so check each link just once for the whole flock.
+<span class="fc" id="L71">        east = new boolean[columns][rows];</span>
+<span class="fc" id="L72">        north = new boolean[columns][rows];</span>
+<span class="fc bfc" id="L73" title="All 2 branches covered.">        for (int x = 0; x &lt; columns; x++) {</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">            for (int y = 0; y &lt; rows; y++) {</span>
+<span class="fc bfc" id="L75" title="All 2 branches covered.">                if (walkable[x][y]) {</span>
+<span class="fc" id="L76">                    east[x][y] = openLink(x, y, x + 1, y);</span>
+<span class="fc" id="L77">                    north[x][y] = openLink(x, y, x, y + 1);</span>
+                }
+            }
+        }
+<span class="fc" id="L81">    }</span>
+
+    private float coordinate(int index) {
+<span class="fc" id="L84">        return index * spacing + offset;</span>
+    }
+
+    public void findFarthestSpawn(Vector2 player, Vector2 out) {
+<span class="fc" id="L88">        float best = -1f;</span>
+<span class="fc bfc" id="L89" title="All 2 branches covered.">        for (int x = 0; x &lt; walkable.length; x++) {</span>
+<span class="fc bfc" id="L90" title="All 2 branches covered.">            for (int y = 0; y &lt; walkable[x].length; y++) {</span>
+<span class="fc" id="L91">                float cx = coordinate(x);</span>
+<span class="fc" id="L92">                float cy = coordinate(y);</span>
+<span class="fc" id="L93">                float distance = player.dst2(cx, cy);</span>
+<span class="fc bfc" id="L94" title="All 4 branches covered.">                if (walkable[x][y] &amp;&amp; distance &gt; best) {</span>
+<span class="fc" id="L95">                    best = distance;</span>
+<span class="fc" id="L96">                    out.set(cx, cy);</span>
+                }
+            }
+        }
+<span class="fc bfc" id="L100" title="All 2 branches covered.">        if (best &lt; 0) {</span>
+<span class="fc" id="L101">            throw new IllegalStateException(&quot;No open space for geese on this map&quot;);</span>
+        }
+<span class="fc" id="L103">    }</span>
+
+    public boolean isWalkable(int x, int y) {
+<span class="fc bfc" id="L106" title="All 10 branches covered.">        return x &gt;= 0 &amp;&amp; x &lt; walkable.length</span>
+                &amp;&amp; y &gt;= 0 &amp;&amp; y &lt; walkable[x].length
+                &amp;&amp; walkable[x][y];
+    }
+
+    public boolean canStep(int fromX, int fromY, int toX, int toY) {
+<span class="fc bfc" id="L112" title="All 2 branches covered.">        if (Math.abs(toX - fromX) + Math.abs(toY - fromY) != 1</span>
+<span class="pc bpc" id="L113" title="1 of 4 branches missed.">                || !isWalkable(fromX, fromY) || !isWalkable(toX, toY)) {</span>
+<span class="fc" id="L114">            return false;</span>
+        }
+
+<span class="fc bfc" id="L117" title="All 2 branches covered.">        if (fromY == toY) {</span>
+<span class="fc" id="L118">            return east[Math.min(fromX, toX)][fromY];</span>
+        }
+<span class="fc" id="L120">        return north[fromX][Math.min(fromY, toY)];</span>
+    }
+
+    private boolean openLink(int fromX, int fromY, int toX, int toY) {
+<span class="fc bfc" id="L124" title="All 4 branches covered.">        return isWalkable(toX, toY) &amp;&amp; map.isRouteClear(</span>
+<span class="fc" id="L125">                coordinate(fromX),</span>
+<span class="fc" id="L126">                coordinate(fromY),</span>
+<span class="fc" id="L127">                coordinate(toX),</span>
+<span class="fc" id="L128">                coordinate(toY),</span>
+                gooseRadius);
+    }
+
+    public boolean hasClearRoute(Vector2 from, Vector2 to) {
+<span class="fc" id="L133">        return map.isRouteClear(from.x, from.y, to.x, to.y, gooseRadius);</span>
+    }
+
+    // Beside a wall the boss only needs to touch the player, not stand on them.
+    public Vector2 findContactPoint(Vector2 start, Vector2 player, float playerRadius) {
+<span class="fc" id="L138">        float reach = gooseRadius + playerRadius;</span>
+<span class="fc bfc" id="L139" title="All 2 branches covered.">        if (start.dst2(player) &gt; 4f * reach * reach) {</span>
+<span class="fc" id="L140">            return null;</span>
+        }
+<span class="pc bpc" id="L142" title="1 of 4 branches missed.">        if (start.dst2(player) &lt; reach * reach &amp;&amp; map.hasLineOfSight(start, player)) {</span>
+<span class="fc" id="L143">            return start;</span>
+        }
+
+<span class="fc" id="L146">        Vector2 best = null;</span>
+<span class="fc" id="L147">        float shortest = Float.MAX_VALUE;</span>
+<span class="fc bfc" id="L148" title="All 2 branches covered.">        for (int i = 0; i &lt; 32; i++) {</span>
+<span class="fc" id="L149">            float angle = i * MathUtils.PI2 / 32f;</span>
+            // Aim just inside touching distance so the hitboxes overlap.
+<span class="fc" id="L151">            float x = player.x + MathUtils.cos(angle) * (reach - 0.5f);</span>
+<span class="fc" id="L152">            float y = player.y + MathUtils.sin(angle) * (reach - 0.5f);</span>
+<span class="fc" id="L153">            float distance = start.dst2(x, y);</span>
+<span class="pc bpc" id="L154" title="1 of 4 branches missed.">            if (distance &lt; shortest &amp;&amp; map.isRouteClear(start.x, start.y, x, y, gooseRadius)</span>
+<span class="pc bpc" id="L155" title="1 of 2 branches missed.">                    &amp;&amp; map.isRouteClear(x, y, player.x, player.y, 0f)) {</span>
+<span class="fc" id="L156">                shortest = distance;</span>
+<span class="fc" id="L157">                best = new Vector2(x, y);</span>
+            }
+        }
+<span class="fc" id="L160">        return best;</span>
+    }
+
+    // Let a goose slide along a wall when part of its move is blocked.
+    public void checkMove(Vector2 position, float oldX, float oldY) {
+<span class="fc bfc" id="L165" title="All 2 branches covered.">        if (map.isRouteClear(oldX, oldY, position.x, position.y, gooseRadius)) {</span>
+<span class="fc" id="L166">            return;</span>
+        }
+<span class="fc bfc" id="L168" title="All 2 branches covered.">        if (map.isRouteClear(oldX, oldY, position.x, oldY, gooseRadius)) {</span>
+<span class="fc" id="L169">            position.y = oldY;</span>
+<span class="fc bfc" id="L170" title="All 2 branches covered.">        } else if (map.isRouteClear(oldX, oldY, oldX, position.y, gooseRadius)) {</span>
+<span class="fc" id="L171">            position.x = oldX;</span>
+        } else {
+<span class="fc" id="L173">            position.set(oldX, oldY);</span>
+        }
+<span class="fc" id="L175">    }</span>
+
+    // A player can stand beside a wall even if the middle of their square is blocked.
+    private Vector2 nearestOpenCentre(Vector2 point, float radius) {
+<span class="fc" id="L179">        int cellX = MathUtils.floor(point.x / spacing);</span>
+<span class="fc" id="L180">        int cellY = MathUtils.floor(point.y / spacing);</span>
+<span class="fc" id="L181">        float best = Float.MAX_VALUE;</span>
+<span class="fc" id="L182">        Vector2 result = null;</span>
+<span class="fc bfc" id="L183" title="All 2 branches covered.">        for (int x = cellX - 2; x &lt;= cellX + 2; x++) {</span>
+<span class="fc bfc" id="L184" title="All 2 branches covered.">            for (int y = cellY - 2; y &lt;= cellY + 2; y++) {</span>
+<span class="fc bfc" id="L185" title="All 2 branches covered.">                if (!isWalkable(x, y)) {</span>
+<span class="fc" id="L186">                    continue;</span>
+                }
+<span class="fc" id="L188">                float cx = coordinate(x);</span>
+<span class="fc" id="L189">                float cy = coordinate(y);</span>
+<span class="fc" id="L190">                float distance = point.dst2(cx, cy);</span>
+<span class="fc bfc" id="L191" title="All 4 branches covered.">                if (distance &lt; best &amp;&amp; map.isRouteClear(point.x, point.y, cx, cy, radius)) {</span>
+<span class="fc" id="L192">                    best = distance;</span>
+<span class="fc" id="L193">                    result = new Vector2(cx, cy);</span>
+                }
+            }
+        }
+<span class="fc" id="L197">        return result;</span>
+    }
+
+    /**
+     * Finds a route through walkable grid positions using A* search with a
+     * Manhattan distance heuristic.
+     *
+     * Nearby valid positions are considered when the target cannot be reached
+     * directly, particularly for the larger Boss Goose.
+     *
+     * @param start Current goose position.
+     * @param goal Target position.
+     * @return Ordered path waypoints, or an empty list if no route is found or
+     * no intermediate waypoints are required.
+     */
+    public List&lt;Vector2&gt; findPath(Vector2 start, Vector2 goal) {
+<span class="fc" id="L213">        Vector2 from = nearestOpenCentre(start, gooseRadius);</span>
+<span class="fc" id="L214">        Vector2 to = nearestOpenCentre(goal, gooseRadius);</span>
+<span class="pc bpc" id="L215" title="1 of 2 branches missed.">        if (to == null) {</span>
+            // The boss may only fit near the player.
+<span class="nc" id="L217">            to = nearestOpenCentre(goal, 0f);</span>
+        }
+<span class="pc bpc" id="L219" title="2 of 4 branches missed.">        if (from == null || to == null) {</span>
+<span class="nc" id="L220">            return Collections.emptyList();</span>
+        }
+<span class="fc" id="L222">        int startX = (int) (from.x / spacing);</span>
+<span class="fc" id="L223">        int startY = (int) (from.y / spacing);</span>
+<span class="fc" id="L224">        int goalX = (int) (to.x / spacing);</span>
+<span class="fc" id="L225">        int goalY = (int) (to.y / spacing);</span>
+
+<span class="fc" id="L227">        int[][] bestSteps = new int[walkable.length][walkable[0].length];</span>
+<span class="fc bfc" id="L228" title="All 2 branches covered.">        for (int[] column : bestSteps) {</span>
+<span class="fc" id="L229">            Arrays.fill(column, Integer.MAX_VALUE);</span>
+        }
+
+        // Try the square with the lowest total of steps taken and steps left.
+<span class="fc" id="L233">        PriorityQueue&lt;SearchNode&gt; open = new PriorityQueue&lt;&gt;(</span>
+<span class="fc" id="L234">                Comparator.comparingInt(SearchNode::priority));</span>
+<span class="fc" id="L235">        bestSteps[startX][startY] = 0;</span>
+<span class="fc" id="L236">        open.add(new SearchNode(startX, startY, 0,</span>
+<span class="fc" id="L237">                Math.abs(goalX - startX) + Math.abs(goalY - startY), null));</span>
+
+<span class="fc bfc" id="L239" title="All 2 branches covered.">        while (!open.isEmpty()) {</span>
+<span class="fc" id="L240">            SearchNode current = open.remove();</span>
+
+            // Skip this entry if we already found a shorter way here.
+<span class="pc bpc" id="L243" title="1 of 2 branches missed.">            if (current.steps() != bestSteps[current.x()][current.y()]) {</span>
+<span class="nc" id="L244">                continue;</span>
+            }
+
+<span class="fc bfc" id="L247" title="All 4 branches covered.">            if (current.x() == goalX &amp;&amp; current.y() == goalY) {</span>
+<span class="fc" id="L248">                List&lt;Vector2&gt; path = buildPath(current);</span>
+<span class="pc bpc" id="L249" title="1 of 4 branches missed.">                if ((!path.isEmpty() &amp;&amp; !hasClearRoute(start, path.get(0)))</span>
+<span class="pc bpc" id="L250" title="3 of 6 branches missed.">                        || (path.isEmpty() &amp;&amp; !hasClearRoute(start, goal) &amp;&amp; hasClearRoute(from, goal))) {</span>
+<span class="nc" id="L251">                    path.add(0, from);</span>
+                }
+<span class="fc" id="L253">                return path;</span>
+            }
+
+<span class="fc bfc" id="L256" title="All 2 branches covered.">            for (int[] direction : DIRECTIONS) {</span>
+<span class="fc" id="L257">                int nextX = current.x() + direction[0];</span>
+<span class="fc" id="L258">                int nextY = current.y() + direction[1];</span>
+
+<span class="fc bfc" id="L260" title="All 2 branches covered.">                if (!canStep(current.x(), current.y(), nextX, nextY)) {</span>
+<span class="fc" id="L261">                    continue;</span>
+                }
+
+<span class="fc" id="L264">                int nextSteps = current.steps() + 1;</span>
+<span class="fc bfc" id="L265" title="All 2 branches covered.">                if (nextSteps &gt;= bestSteps[nextX][nextY]) {</span>
+<span class="fc" id="L266">                    continue;</span>
+                }
+
+<span class="fc" id="L269">                bestSteps[nextX][nextY] = nextSteps;</span>
+<span class="fc" id="L270">                int stepsLeft = Math.abs(goalX - nextX) + Math.abs(goalY - nextY);</span>
+<span class="fc" id="L271">                open.add(new SearchNode(nextX, nextY, nextSteps,</span>
+                        nextSteps + stepsLeft, current));
+            }
+<span class="fc" id="L274">        }</span>
+
+<span class="fc" id="L276">        return Collections.emptyList();</span>
+    }
+
+    private List&lt;Vector2&gt; buildPath(SearchNode goal) {
+<span class="fc" id="L280">        List&lt;Vector2&gt; path = new ArrayList&lt;&gt;();</span>
+
+        // Follow the route back from the goal and leave out the starting square.
+<span class="fc bfc" id="L283" title="All 2 branches covered.">        for (SearchNode node = goal; node.previous() != null; node = node.previous()) {</span>
+<span class="fc" id="L284">            path.add(new Vector2(</span>
+<span class="fc" id="L285">                    coordinate(node.x()),</span>
+<span class="fc" id="L286">                    coordinate(node.y())));</span>
+        }
+
+<span class="fc" id="L289">        Collections.reverse(path);</span>
+<span class="fc" id="L290">        return path;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

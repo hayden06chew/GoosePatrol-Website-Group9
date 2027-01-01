@@ -1,0 +1,1100 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GameManager.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">core</a> &gt; <a href="index.source.html" class="el_package">io.mapjhak.goosepatrol.managers</a> &gt; <span class="el_source">GameManager.java</span></div><h1>GameManager.java</h1><pre class="source lang-java linenums">package io.mapjhak.goosepatrol.managers;
+
+import java.util.List;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.OrthographicCamera;
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.graphics.g2d.GlyphLayout;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer.ShapeType;
+import com.badlogic.gdx.math.Circle;
+import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.math.Matrix4;
+import com.badlogic.gdx.math.Rectangle;
+import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.utils.Array;
+import com.badlogic.gdx.utils.ScreenUtils;
+import com.badlogic.gdx.utils.viewport.ExtendViewport;
+import com.badlogic.gdx.utils.viewport.Viewport;
+
+import io.mapjhak.goosepatrol.components.Difficulty;
+import io.mapjhak.goosepatrol.components.GameMap;
+import io.mapjhak.goosepatrol.components.HiddenEvent;
+import io.mapjhak.goosepatrol.components.ItemType;
+import io.mapjhak.goosepatrol.components.MapSettings;
+import io.mapjhak.goosepatrol.components.SfxMusic;
+import io.mapjhak.goosepatrol.components.StudentController;
+import io.mapjhak.goosepatrol.entities.Goose;
+import io.mapjhak.goosepatrol.entities.Item;
+import io.mapjhak.goosepatrol.entities.Projectile;
+import io.mapjhak.goosepatrol.entities.Student;
+
+/**
+ * GameManager is the class that manages most aspects of the gameplay itself,
+ * keeping track of Geese through
+ * {@link io.mapjhak.goosepatrol.managers.GooseManager}, the student using
+ * {@link io.mapjhak.goosepatrol.entities.Student}, etc.
+ *
+ * It is used by {@link io.mapjhak.goosepatrol.screens.GameScreen} which
+ * properly adds all the UI elements to it
+ */
+public class GameManager {
+
+    /**
+     * Assessment 2 extension: stores the selected difficulty.
+     */
+<span class="nc" id="L50">    private Difficulty difficulty = Difficulty.BEGINNER;</span>
+
+    private static final float BREAD_SPAWN_INTERVAL = 5f;
+<span class="nc" id="L53">    private float timeUntilBreadSpawn = BREAD_SPAWN_INTERVAL;</span>
+    // Assessment 2 extension: periodic Toy Goose spawning.
+    private static final float TOY_GOOSE_SPAWN_INTERVAL = 45.0f;
+<span class="nc" id="L56">    private float timeUntilToyGooseSpawn = TOY_GOOSE_SPAWN_INTERVAL;</span>
+
+    // Assessment 2 extension: periodic power-up spawning.
+    private static final float POWER_UP_SPAWN_INTERVAL = 25.0f;
+<span class="nc" id="L60">    private float timeUntilPowerUpSpawn = POWER_UP_SPAWN_INTERVAL;</span>
+
+<span class="nc" id="L62">    private static final ItemType[] POWER_UP_TYPES = {</span>
+        ItemType.SPEED_BOOST,
+        ItemType.BREAD_DOUBLE_SHOT,
+        ItemType.GOOSE_REPELLENT,
+        ItemType.IMMUNITY
+    };
+
+<span class="nc" id="L69">    private int nextPowerUpIndex = 0;</span>
+
+<span class="nc" id="L71">    public final Viewport viewport = new ExtendViewport(400.0f, 300.0f);</span>
+
+    /**
+     * The {@link com.badlogic.gdx.graphics.g2d.SpriteBatch} used for rendering
+     * everything in the game
+     */
+<span class="nc" id="L77">    private final SpriteBatch spriteBatch = new SpriteBatch();</span>
+
+<span class="nc" id="L79">    private final GameMap gameMap = new GameMap(MapSettings.getMapFile(), spriteBatch);</span>
+    // Assessment 2 extension: support map-specific player spawning.
+<span class="nc" id="L81">    private final Student student = new Student(</span>
+<span class="nc" id="L82">            gameMap.getPlayerSpawn(new Vector2(464.0f, 448.0f)));</span>
+<span class="nc" id="L83">    private final StudentController studentController = new StudentController(student, viewport);</span>
+
+<span class="nc" id="L85">    private final GooseManager gooseManager = new GooseManager(</span>
+            student,
+<span class="nc" id="L87">            new Rectangle(0.0f, 0.0f, gameMap.getWidth(), gameMap.getHeight()), gameMap);</span>
+
+<span class="nc" id="L89">    private final WaveManager waveManager = new WaveManager(gooseManager);</span>
+
+<span class="nc" id="L91">    private final HiddenEventManager hiddenEventManager = new HiddenEventManager();</span>
+
+    // the bread stash is in bottom right corner near that orange tiles cluster area
+    // the boss goose is in the bottom right, more up bottom of the lake but closer
+    // to the edge
+<span class="nc" id="L96">    private static final Rectangle BREAD_STASH_AREA = new Rectangle(752.0f, 208.0f, 32.0f, 32.0f);</span>
+<span class="nc" id="L97">    private static final Rectangle BOSS_GOOSE_AREA = new Rectangle(960.0f, 448.0f, 32.0f, 32.0f);</span>
+    // Assessment 2 extension: final boss spawn settings.
+    private static final float BOSS_MIN_SPAWN_DISTANCE = 200.0f;
+    private static final float BOSS_SPAWN_RADIUS = 56.0f;
+    private static final float BOSS_SPAWN_STEP = 16.0f;
+
+    // creates some fonts and layouts for the HUD text
+<span class="nc" id="L104">    private final BitmapFont hudFont = new BitmapFont(Gdx.files.internal(&quot;goose-skin/lilita-hud.fnt&quot;));</span>
+<span class="nc" id="L105">    private final GlyphLayout hudLayout = new GlyphLayout();</span>
+<span class="nc" id="L106">    private final Matrix4 hudMatrix = new Matrix4();</span>
+<span class="nc" id="L107">    private final ShapeRenderer shape = new ShapeRenderer();</span>
+
+    // keep the game rules separate so we can test them without loading the map
+<span class="nc" id="L110">    private final GameState gameState = new GameState();</span>
+
+    /**
+     * Items that are on the ground.
+     */
+<span class="nc" id="L115">    private Array&lt;Item&gt; groundItems = new Array&lt;&gt;();</span>
+
+    // Assessment 2 extension: inventory full feedback.
+<span class="nc" id="L118">    private float inventoryFullTimer = 0f;</span>
+    private static final float INVENTORY_WARNING_DURATION = 2.5f;
+
+    /**
+     * Projectiles that are flying through the air.
+     */
+<span class="nc" id="L124">    private Array&lt;Projectile&gt; projectiles = new Array&lt;&gt;();</span>
+
+    /**
+     * Where the student is aiming at.
+     */
+<span class="nc" id="L129">    private final Vector2 aimPoint = new Vector2();</span>
+
+    private static final float AIM_DOT_GAP = 6.0f;
+
+<span class="nc" id="L133">    private boolean started = false;</span>
+
+    /**
+     * True if the mouse is hovering over the user interface.
+     */
+<span class="nc" id="L138">    private boolean mouseOverUi = false;</span>
+
+<span class="nc" id="L140">    public GameManager() {</span>
+        // Assessment 2 extension: configure map-specific goose spawning.
+<span class="nc" id="L142">        gooseManager.setMapSpawnPoints(gameMap.getGooseSpawnPoints());</span>
+        // add the hidden events to the map
+        // Assessment 2 extension: use map-specific bread stash location.
+<span class="nc" id="L145">        hiddenEventManager.addEvent(new HiddenEvent(</span>
+<span class="nc" id="L146">                gameMap.getEventArea(&quot;bread_stash_zone&quot;, BREAD_STASH_AREA),</span>
+                HiddenEvent.EventType.BREAD_STASH));
+
+        // Assessment 2 extension: register the hidden coffee event.
+<span class="nc" id="L150">        Rectangle coffeeArea = gameMap.getEventArea(</span>
+                &quot;hidden_coffee_zone&quot;, new Rectangle());
+
+<span class="nc bnc" id="L153" title="All 4 branches missed.">        if (coffeeArea.width &gt; 0 &amp;&amp; coffeeArea.height &gt; 0) {</span>
+<span class="nc" id="L154">            hiddenEventManager.addEvent(new HiddenEvent(</span>
+                    coffeeArea,
+                    HiddenEvent.EventType.HIDDEN_COFFEE));
+        }
+
+        // Assessment 2 extension: register the hidden stopwatch event.
+<span class="nc" id="L160">        Rectangle stopwatchArea = gameMap.getEventArea(</span>
+                &quot;hidden_stopwatch_zone&quot;, new Rectangle());
+
+<span class="nc bnc" id="L163" title="All 4 branches missed.">        if (stopwatchArea.width &gt; 0 &amp;&amp; stopwatchArea.height &gt; 0) {</span>
+<span class="nc" id="L164">            hiddenEventManager.addEvent(new HiddenEvent(</span>
+                    stopwatchArea,
+                    HiddenEvent.EventType.HIDDEN_STOPWATCH));
+        }
+
+        // Assessment 2 extension: register the hidden energy drink.
+<span class="nc" id="L170">        Rectangle energyDrinkArea = gameMap.getEventArea(</span>
+                &quot;hidden_energy_drink_zone&quot;, new Rectangle());
+
+<span class="nc bnc" id="L173" title="All 4 branches missed.">        if (energyDrinkArea.width &gt; 0 &amp;&amp; energyDrinkArea.height &gt; 0) {</span>
+<span class="nc" id="L174">            hiddenEventManager.addEvent(new HiddenEvent(</span>
+                    energyDrinkArea,
+                    HiddenEvent.EventType.HIDDEN_ENERGY_DRINK));
+        }
+
+        // Assessment 2 extension: register the hidden protective charm.
+<span class="nc" id="L180">        Rectangle protectiveCharmArea = gameMap.getEventArea(</span>
+                &quot;hidden_protective_charm_zone&quot;, new Rectangle());
+
+<span class="nc bnc" id="L183" title="All 4 branches missed.">        if (protectiveCharmArea.width &gt; 0 &amp;&amp; protectiveCharmArea.height &gt; 0) {</span>
+<span class="nc" id="L184">            hiddenEventManager.addEvent(new HiddenEvent(</span>
+                    protectiveCharmArea,
+                    HiddenEvent.EventType.HIDDEN_PROTECTIVE_CHARM));
+        }
+
+        // Assessment 2 extension: register the boss as the final encounter.
+<span class="nc" id="L190">        hiddenEventManager.setFinalBoss(new HiddenEvent(</span>
+                new Rectangle(BOSS_GOOSE_AREA),
+                HiddenEvent.EventType.BOSS_GOOSE));
+<span class="nc" id="L193">    }</span>
+
+    /**
+     * Assessment 2 extension. Initialises the game with the selected
+     * difficulty.
+     */
+    public GameManager(Difficulty difficulty) {
+<span class="nc" id="L200">        this();</span>
+<span class="nc" id="L201">        this.difficulty = difficulty;</span>
+
+        // Assessment 2 extension: configure wave sizes.
+<span class="nc" id="L204">        waveManager.setDifficulty(difficulty);</span>
+<span class="nc" id="L205">    }</span>
+
+    /**
+     * Assessment 2 extension: returns the selected difficulty.
+     */
+    public Difficulty getDifficulty() {
+<span class="nc" id="L211">        return difficulty;</span>
+    }
+
+    /**
+     * Assessment 2 extension: returns the goose dispersal target.
+     */
+    public int getRequiredGeese() {
+<span class="nc" id="L218">        return difficulty.getRequiredGeese();</span>
+    }
+
+    /**
+     * Assessment 2 extension: reuses the existing goose counter.
+     */
+    public int getGeeseDispersed() {
+<span class="nc" id="L225">        return gooseManager.getDispersedCount();</span>
+    }
+
+    /**
+     * Assessment 2 extension. Counts fully fed geese, including those still
+     * walking away.
+     */
+    public int getGeeseFed() {
+<span class="nc" id="L233">        int count = gooseManager.getDispersedCount();</span>
+
+<span class="nc bnc" id="L235" title="All 2 branches missed.">        for (Goose goose : gooseManager.getGeese()) {</span>
+<span class="nc bnc" id="L236" title="All 2 branches missed.">            if (goose.isHarmless()) {</span>
+<span class="nc" id="L237">                count++;</span>
+            }
+<span class="nc" id="L239">        }</span>
+
+<span class="nc" id="L241">        return count;</span>
+    }
+
+    /**
+     * Begins running the game
+     */
+    public void startGame() {
+<span class="nc bnc" id="L248" title="All 2 branches missed.">        if (started) {</span>
+<span class="nc" id="L249">            return;</span>
+        }
+<span class="nc" id="L251">        started = true;</span>
+
+<span class="nc" id="L253">        waveManager.start();</span>
+
+<span class="nc bnc" id="L255" title="All 2 branches missed.">        for (int i = 0; i &lt; 5; i++) {</span>
+<span class="nc" id="L256">            spawnRandomBread();</span>
+        }
+
+        // geese start honking as soon as they spawn, so quiet them if the game is still
+        // paused
+<span class="nc bnc" id="L261" title="All 2 branches missed.">        if (!isRunning()) {</span>
+<span class="nc" id="L262">            pause();</span>
+        }
+<span class="nc" id="L264">    }</span>
+
+    /**
+     * Places an item on the ground.
+     *
+     * @param type the type of item to add
+     * @param position where to place the item
+     */
+    public void createGroundItem(ItemType type, Vector2 position) {
+<span class="nc" id="L273">        Item item = new Item(type);</span>
+<span class="nc" id="L274">        item.setCentre(position);</span>
+
+<span class="nc" id="L276">        groundItems.add(item);</span>
+<span class="nc" id="L277">    }</span>
+
+    private void spawnRandomBread() {
+<span class="nc" id="L280">        spawnRandomItem(ItemType.SLICE_OF_BREAD);</span>
+<span class="nc" id="L281">    }</span>
+
+    /**
+     * Assessment 2 extension. Reuses collision-aware spawning for different
+     * item types.
+     */
+    private void spawnRandomItem(ItemType type) {
+<span class="nc" id="L288">        Circle spot = new Circle(0f, 0f, student.getCollision().radius);</span>
+
+<span class="nc bnc" id="L290" title="All 2 branches missed.">        for (int attempt = 0; attempt &lt; 20; attempt++) {</span>
+<span class="nc" id="L291">            spot.x = MathUtils.random(gameMap.getWidth());</span>
+<span class="nc" id="L292">            spot.y = MathUtils.random(gameMap.getHeight());</span>
+
+<span class="nc bnc" id="L294" title="All 2 branches missed.">            if (gameMap.isValidPosition(spot)) {</span>
+<span class="nc" id="L295">                createGroundItem(type, new Vector2(spot.x, spot.y));</span>
+<span class="nc" id="L296">                return;</span>
+            }
+        }
+<span class="nc" id="L299">    }</span>
+
+    /**
+     * Assessment 2 extension. Spawns power-ups in rotation at random valid
+     * locations.
+     */
+    private void spawnPowerUp() {
+<span class="nc" id="L306">        spawnRandomItem(POWER_UP_TYPES[nextPowerUpIndex]);</span>
+
+<span class="nc" id="L308">        nextPowerUpIndex = (nextPowerUpIndex + 1) % POWER_UP_TYPES.length;</span>
+<span class="nc" id="L309">    }</span>
+
+    /**
+     * Assessment 2 extension. Finds a valid boss spawn outside the player's
+     * camera view.
+     */
+    private Vector2 findBossSpawn() {
+<span class="nc" id="L316">        Vector2 player = student.getCentre();</span>
+
+<span class="nc" id="L318">        float halfW = viewport.getWorldWidth() / 2.0f;</span>
+<span class="nc" id="L319">        float halfH = viewport.getWorldHeight() / 2.0f;</span>
+
+<span class="nc" id="L321">        float camX = MathUtils.clamp(</span>
+<span class="nc" id="L322">                player.x, halfW, gameMap.getWidth() - halfW);</span>
+
+<span class="nc" id="L324">        float camY = MathUtils.clamp(</span>
+<span class="nc" id="L325">                player.y, halfH, gameMap.getHeight() - halfH);</span>
+
+<span class="nc" id="L327">        Circle spot = new Circle(0, 0, BOSS_SPAWN_RADIUS);</span>
+
+<span class="nc" id="L329">        Vector2 bestSpawn = null;</span>
+<span class="nc" id="L330">        float bestDistance = Float.MAX_VALUE;</span>
+
+<span class="nc bnc" id="L332" title="All 2 branches missed.">        for (float x = BOSS_SPAWN_RADIUS; x &lt;= gameMap.getWidth() - BOSS_SPAWN_RADIUS; x += BOSS_SPAWN_STEP) {</span>
+
+<span class="nc bnc" id="L334" title="All 2 branches missed.">            for (float y = BOSS_SPAWN_RADIUS; y &lt;= gameMap.getHeight() - BOSS_SPAWN_RADIUS; y += BOSS_SPAWN_STEP) {</span>
+
+<span class="nc" id="L336">                spot.setPosition(x, y);</span>
+
+<span class="nc" id="L338">                float distance = player.dst(x, y);</span>
+
+<span class="nc bnc" id="L340" title="All 2 branches missed.">                boolean offScreen = Math.abs(x - camX) &gt; halfW + BOSS_SPAWN_RADIUS</span>
+<span class="nc bnc" id="L341" title="All 2 branches missed.">                        || Math.abs(y - camY) &gt; halfH + BOSS_SPAWN_RADIUS;</span>
+
+<span class="nc bnc" id="L343" title="All 4 branches missed.">                if (offScreen</span>
+                        &amp;&amp; distance &gt;= BOSS_MIN_SPAWN_DISTANCE
+<span class="nc bnc" id="L345" title="All 4 branches missed.">                        &amp;&amp; gameMap.isValidPosition(spot)</span>
+                        &amp;&amp; distance &lt; bestDistance) {
+
+<span class="nc" id="L348">                    bestSpawn = new Vector2(x, y);</span>
+<span class="nc" id="L349">                    bestDistance = distance;</span>
+                }
+            }
+        }
+
+<span class="nc" id="L354">        return bestSpawn;</span>
+    }
+
+    /**
+     * Assessment 2 extension. Handles normal throws and temporary Bread Double
+     * Shot.
+     */
+    private void addThrownProjectile(Projectile projectile) {
+<span class="nc bnc" id="L362" title="All 2 branches missed.">        if (projectile == null) {</span>
+<span class="nc" id="L363">            return;</span>
+        }
+
+<span class="nc bnc" id="L366" title="All 2 branches missed.">        if (projectile.data.type == ItemType.SLICE_OF_BREAD</span>
+<span class="nc bnc" id="L367" title="All 2 branches missed.">                &amp;&amp; student.isDoubleShotActive()) {</span>
+
+<span class="nc" id="L369">            Projectile secondProjectile = projectile.copyForDoubleShot(student);</span>
+
+<span class="nc" id="L371">            float angle = projectile.getRotation();</span>
+<span class="nc" id="L372">            float spread = 10.0f * MathUtils.degreesToRadians;</span>
+
+<span class="nc" id="L374">            projectile.setRotation(angle - spread);</span>
+<span class="nc" id="L375">            secondProjectile.setRotation(angle + spread);</span>
+
+<span class="nc" id="L377">            secondProjectile.limitThrow(gameMap, student.getCollision().radius);</span>
+<span class="nc" id="L378">            projectiles.add(secondProjectile);</span>
+        }
+
+<span class="nc" id="L381">        projectile.limitThrow(gameMap, student.getCollision().radius);</span>
+<span class="nc" id="L382">        projectiles.add(projectile);</span>
+<span class="nc" id="L383">    }</span>
+
+    /**
+     * Uses an item based on what needs to be done.
+     */
+    public void useItem() {
+<span class="nc" id="L389">        Item item = student.getSelectedItem();</span>
+
+<span class="nc bnc" id="L391" title="All 2 branches missed.">        if (item.data.isConsumable) {</span>
+<span class="nc" id="L392">            student.consumeSelectedItem();</span>
+<span class="nc bnc" id="L393" title="All 2 branches missed.">        } else if (item.data.isProjectile) {</span>
+<span class="nc" id="L394">            addThrownProjectile(student.throwSelectedItem());</span>
+        }
+<span class="nc" id="L396">    }</span>
+
+    public float getElapsedTime() {
+<span class="nc" id="L399">        return gameState.getElapsedTime();</span>
+    }
+
+    public float getTimeLimit() {
+<span class="nc" id="L403">        return gameState.getTimeLimit();</span>
+    }
+
+    public float getRemainingTime() {
+<span class="nc" id="L407">        return gameState.getRemainingTime();</span>
+    }
+
+    public boolean isRunning() {
+<span class="nc" id="L411">        return gameState.isRunning();</span>
+    }
+
+    public void setRunning(boolean running) {
+<span class="nc" id="L415">        gameState.setRunning(running);</span>
+<span class="nc" id="L416">    }</span>
+
+    public void setMouseOverUi(boolean overUi) {
+<span class="nc" id="L419">        mouseOverUi = overUi;</span>
+<span class="nc" id="L420">    }</span>
+
+    public void toggleRunning() {
+<span class="nc bnc" id="L423" title="All 2 branches missed.">        setRunning(!isRunning());</span>
+<span class="nc bnc" id="L424" title="All 2 branches missed.">        if (isRunning()) {</span>
+<span class="nc" id="L425">            resume();</span>
+        } else {
+<span class="nc" id="L427">            pause();</span>
+        }
+<span class="nc" id="L429">    }</span>
+
+    /**
+     * @return how many waves it has been
+     */
+    public int getWaveNumber() {
+<span class="nc" id="L435">        return waveManager.getWaveNumber();</span>
+    }
+
+    /**
+     * @return how much time until this wave is over
+     */
+    public float getWaveRemainingTime() {
+<span class="nc" id="L442">        return waveManager.getRemainingTime();</span>
+    }
+
+    /**
+     * @return how many items in total were used this game
+     */
+    public int getItemsUsed() {
+<span class="nc" id="L449">        return student.getItemsUsed();</span>
+    }
+
+    /**
+     * @param type the type to filter by
+     * @return how many items of the type were used this game
+     */
+    public int getItemsUsed(ItemType type) {
+<span class="nc" id="L457">        return student.getItemsUsed(type);</span>
+    }
+
+    public Student getStudent() {
+<span class="nc" id="L461">        return student;</span>
+    }
+
+    public Array&lt;Goose&gt; getGeese() {
+<span class="nc" id="L465">        return gooseManager.getGeese();</span>
+    }
+
+    /**
+     * @return how many events are triggered
+     */
+    public int getEventsTriggered() {
+<span class="nc" id="L472">        return hiddenEventManager.getTriggeredCount();</span>
+    }
+
+    /**
+     * @return how many events there are in total
+     */
+    public int getEventCount() {
+<span class="nc" id="L479">        return hiddenEventManager.getEventCount();</span>
+    }
+
+    public int getEventScore() {
+<span class="nc" id="L483">        return hiddenEventManager.getScore();</span>
+    }
+
+    /**
+     * Returns whether an inventory full warning should be displayed.
+     */
+    public boolean isInventoryFullWarningActive() {
+<span class="nc bnc" id="L490" title="All 2 branches missed.">        return inventoryFullTimer &gt; 0f;</span>
+    }
+
+    public String getEventMessage() {
+<span class="nc" id="L494">        return hiddenEventManager.getMessage();</span>
+    }
+
+// Assessment 2 extension: exposes wave notifications to the HUD.
+    public String getWaveMessage() {
+<span class="nc" id="L499">        return waveManager.getMessage();</span>
+    }
+
+// Assessment 2 extension: exposes boss status to the HUD.
+    public String getBossStatus() {
+<span class="nc" id="L504">        return hiddenEventManager.getBossStatus();</span>
+    }
+
+    /**
+     * Checks whether the final boss introduction needs to be displayed.
+     */
+    public boolean isBossIntroductionPending() {
+<span class="nc bnc" id="L511" title="All 2 branches missed.">        return hiddenEventManager.hasFinalBossStarted()</span>
+<span class="nc bnc" id="L512" title="All 4 branches missed.">                &amp;&amp; !hiddenEventManager.isFinalBossFinished()</span>
+                &amp;&amp; !bossIntroductionAcknowledged
+<span class="nc bnc" id="L514" title="All 2 branches missed.">                &amp;&amp; !gameOver();</span>
+    }
+
+    public void acknowledgeBossIntroduction() {
+<span class="nc" id="L518">        bossIntroductionAcknowledged = true;</span>
+<span class="nc" id="L519">    }</span>
+
+    public int getFinalBossHealth() {
+<span class="nc" id="L522">        return hiddenEventManager.getFinalBossHealth();</span>
+    }
+
+    public boolean isFinalBossActive() {
+<span class="nc" id="L526">        return hiddenEventManager.isFinalBossActive();</span>
+    }
+
+    public float getFinalBossTimeRemaining() {
+<span class="nc" id="L530">        return hiddenEventManager.getFinalBossTimeRemaining();</span>
+    }
+
+    public boolean gameOver() {
+<span class="nc" id="L534">        return gameState.gameOver();</span>
+    }
+
+    /**
+     * Assessment 2 extension: checks whether the player won.
+     */
+    public boolean hasWon() {
+<span class="nc" id="L541">        return gameState.hasWon(hiddenEventManager.isFinalBossDefeated(), student.getSanity());</span>
+    }
+
+    /**
+     * Assessment 2 extension: counts distinct item types used during the
+     * current playthrough.
+     */
+    public int getDistinctItemTypesUsed() {
+<span class="nc" id="L549">        int count = 0;</span>
+
+<span class="nc bnc" id="L551" title="All 2 branches missed.">        for (ItemType type : ItemType.values()) {</span>
+<span class="nc bnc" id="L552" title="All 2 branches missed.">            if (type != ItemType.MISSING_ITEM</span>
+<span class="nc bnc" id="L553" title="All 2 branches missed.">                    &amp;&amp; getItemsUsed(type) &gt; 0) {</span>
+<span class="nc" id="L554">                count++;</span>
+            }
+        }
+
+<span class="nc" id="L558">        return count;</span>
+    }
+
+    /**
+     * Assessment 2 extension: evaluates achievements earned during the
+     * completed game.
+     */
+    public List&lt;AchievementManager.Achievement&gt; getAchievements() {
+<span class="nc bnc" id="L566" title="All 2 branches missed.">        if (!gameOver()) {</span>
+<span class="nc" id="L567">            return List.of();</span>
+        }
+
+<span class="nc" id="L570">        int geeseRemaining = Math.max(</span>
+<span class="nc" id="L571">                0, getRequiredGeese() - getGeeseFed());</span>
+
+<span class="nc" id="L573">        return AchievementManager.evaluate(</span>
+<span class="nc" id="L574">                hasWon(),</span>
+<span class="nc bnc" id="L575" title="All 2 branches missed.">                getDifficulty() == Difficulty.EXPERT,</span>
+<span class="nc" id="L576">                getElapsedTime(),</span>
+<span class="nc" id="L577">                getEventsTriggered(),</span>
+<span class="nc" id="L578">                getEventCount(),</span>
+<span class="nc" id="L579">                getDistinctItemTypesUsed(),</span>
+<span class="nc" id="L580">                waveManager.hasSpawnedAllWaves(),</span>
+                geeseRemaining);
+    }
+
+    /**
+     * Assessment 2 extension: returns the total achievement bonus earned during
+     * the game.
+     */
+    public int getAchievementBonus() {
+<span class="nc" id="L589">        return AchievementManager.getBonus(getAchievements());</span>
+    }
+
+    /**
+     * Assessment 2 extension: calculates points earned from using inventory
+     * items.
+     */
+    /**
+     * Assessment 2 extension: calculates item usage points without rewarding
+     * repeated uses of recovered items.
+     */
+    public int getItemScore() {
+<span class="nc" id="L601">        int powerUpsUsed = student.getRewardedItemsUsed(ItemType.SPEED_BOOST)</span>
+<span class="nc" id="L602">                + student.getRewardedItemsUsed(ItemType.BREAD_DOUBLE_SHOT)</span>
+<span class="nc" id="L603">                + student.getRewardedItemsUsed(ItemType.GOOSE_REPELLENT)</span>
+<span class="nc" id="L604">                + student.getRewardedItemsUsed(ItemType.IMMUNITY);</span>
+
+<span class="nc" id="L606">        return ScoreCalculator.calculateItemScore(</span>
+<span class="nc" id="L607">                student.getRewardedItemsUsed(ItemType.SLICE_OF_BREAD),</span>
+<span class="nc" id="L608">                student.getRewardedItemsUsed(ItemType.RUBBER_CHICKEN),</span>
+<span class="nc" id="L609">                student.getRewardedItemsUsed(ItemType.TOY_GOOSE),</span>
+                powerUpsUsed);
+    }
+
+    /**
+     * Assessment 2 extension: rewards successfully feeding regular geese.
+     */
+    public int getGooseScore() {
+<span class="nc" id="L617">        return ScoreCalculator.calculateGooseScore(</span>
+<span class="nc" id="L618">                getGeeseFed());</span>
+    }
+
+    /**
+     * Assessment 2 extension: returns the number of unique geese distracted
+     * during the game.
+     */
+    public int getGeeseDistracted() {
+<span class="nc" id="L626">        return gooseManager.getDistractedCount();</span>
+    }
+
+    /**
+     * Assessment 2 extension: calculates distraction points.
+     */
+    public int getDistractionScore() {
+<span class="nc" id="L633">        return ScoreCalculator.calculateDistractionScore(</span>
+<span class="nc" id="L634">                getGeeseDistracted());</span>
+    }
+
+    /**
+     * Assessment 2 extension: calculates the player's boss score.
+     */
+    public int getBossScore() {
+<span class="nc" id="L641">        return ScoreCalculator.calculateBossScore(</span>
+<span class="nc" id="L642">                hiddenEventManager.getBossHits(),</span>
+<span class="nc" id="L643">                hiddenEventManager.getBossOutcomePoints());</span>
+    }
+
+    /**
+     * Assessment 2 extension: rewards fast completion.
+     */
+    public int getTimeBonus() {
+<span class="nc" id="L650">        return ScoreCalculator.calculateTimeBonus(</span>
+<span class="nc" id="L651">                getRemainingTime(),</span>
+<span class="nc" id="L652">                hasWon());</span>
+    }
+
+    /**
+     * Assessment 2 extension: returns the selected difficulty's score
+     * multiplier.
+     */
+    public float getScoreMultiplier() {
+<span class="nc" id="L660">        return ScoreCalculator.getDifficultyMultiplier(</span>
+<span class="nc" id="L661">                getDifficulty());</span>
+    }
+
+    /**
+     * Assessment 2 extension: combines all scoring components into the player's
+     * final score.
+     */
+    public int getFinalScore() {
+<span class="nc" id="L669">        return ScoreCalculator.calculateFinalScore(</span>
+<span class="nc" id="L670">                getItemScore(),</span>
+<span class="nc" id="L671">                getGooseScore(),</span>
+<span class="nc" id="L672">                getDistractionScore(),</span>
+<span class="nc" id="L673">                getEventScore(),</span>
+<span class="nc" id="L674">                getBossScore(),</span>
+<span class="nc" id="L675">                getAchievementBonus(),</span>
+<span class="nc" id="L676">                getTimeBonus(),</span>
+<span class="nc" id="L677">                getDifficulty());</span>
+    }
+
+    /**
+     * @return the appropriate ending message based on how the game ended
+     */
+    public String getEndMessage() {
+<span class="nc bnc" id="L684" title="All 2 branches missed.">        if (student.getSanity() == 0) {</span>
+<span class="nc" id="L685">            return &quot;Your sanity ran out!&quot;;</span>
+        }
+
+        // Assessment 2 extension: final boss victory condition.
+        /*
+         * use the same win check as scoring, this keeps the victory message and scoring
+         * in sync.
+         * Because if the time runs out and you land a final hit, you would get a
+         * victory despite the time runnning out!
+         */
+<span class="nc bnc" id="L695" title="All 2 branches missed.">        if (hasWon()) {</span>
+<span class="nc" id="L696">            return &quot;Victory! Boss Goose defeated!&quot;;</span>
+        }
+
+<span class="nc bnc" id="L699" title="All 2 branches missed.">        if (hiddenEventManager.isFinalBossFinished()) {</span>
+<span class="nc" id="L700">            return &quot;The Boss Goose defeated you!&quot;;</span>
+        }
+
+<span class="nc bnc" id="L703" title="All 2 branches missed.">        if (getRemainingTime() &lt;= 0f) {</span>
+<span class="nc" id="L704">            return &quot;Time ran out!&quot;;</span>
+        }
+
+<span class="nc" id="L707">        return &quot;Game over!&quot;;</span>
+    }
+
+    /**
+     * Runs one step (tick) of the game
+     *
+     * @param dt time since last rame
+     */
+    public void tick(float dt) {
+<span class="nc bnc" id="L716" title="All 4 branches missed.">        if (!isRunning() || gameOver()) {</span>
+<span class="nc" id="L717">            return;</span>
+        }
+
+<span class="nc" id="L720">        dt = dt * DebugManager.speedFactor;</span>
+<span class="nc" id="L721">        gameState.update(dt);</span>
+
+<span class="nc" id="L723">        timeUntilBreadSpawn -= dt;</span>
+<span class="nc bnc" id="L724" title="All 2 branches missed.">        if (timeUntilBreadSpawn &lt;= 0f) {</span>
+<span class="nc" id="L725">            spawnRandomBread();</span>
+<span class="nc" id="L726">            timeUntilBreadSpawn = BREAD_SPAWN_INTERVAL;</span>
+        }
+
+        // Assessment 2 extension: spawn additional Toy Geese.
+<span class="nc" id="L730">        timeUntilToyGooseSpawn -= dt;</span>
+
+<span class="nc bnc" id="L732" title="All 2 branches missed.">        if (timeUntilToyGooseSpawn &lt;= 0f) {</span>
+<span class="nc" id="L733">            spawnRandomItem(ItemType.TOY_GOOSE);</span>
+<span class="nc" id="L734">            timeUntilToyGooseSpawn = TOY_GOOSE_SPAWN_INTERVAL;</span>
+        }
+
+        // Assessment 2 extension: spawn collectible power-ups.
+<span class="nc" id="L738">        timeUntilPowerUpSpawn -= dt;</span>
+
+<span class="nc bnc" id="L740" title="All 2 branches missed.">        if (timeUntilPowerUpSpawn &lt;= 0f) {</span>
+<span class="nc" id="L741">            spawnPowerUp();</span>
+<span class="nc" id="L742">            timeUntilPowerUpSpawn = POWER_UP_SPAWN_INTERVAL;</span>
+        }
+
+<span class="nc" id="L745">        Projectile possibleProjectile = studentController.update(mouseOverUi);</span>
+
+        // move the student and undo the move if it ends up in a wall
+        // gameMap.isValidPosition() returns true when the spot is free,
+        // trying x and y alone lets the student slide along walls
+<span class="nc" id="L750">        float oldX = student.getCentre().x;</span>
+<span class="nc" id="L751">        float oldY = student.getCentre().y;</span>
+<span class="nc" id="L752">        student.tick(dt);</span>
+
+<span class="nc bnc" id="L754" title="All 2 branches missed.">        if (!gameMap.isValidPosition(student.getCollision())) {</span>
+<span class="nc" id="L755">            float newX = student.getCentre().x;</span>
+<span class="nc" id="L756">            float newY = student.getCentre().y;</span>
+<span class="nc" id="L757">            student.setCentre(new Vector2(newX, oldY));</span>
+
+<span class="nc bnc" id="L759" title="All 2 branches missed.">            if (!gameMap.isValidPosition(student.getCollision())) {</span>
+<span class="nc" id="L760">                student.setCentre(new Vector2(oldX, newY));</span>
+<span class="nc bnc" id="L761" title="All 2 branches missed.">                if (!gameMap.isValidPosition(student.getCollision())) {</span>
+<span class="nc" id="L762">                    student.setCentre(new Vector2(oldX, oldY));</span>
+                }
+            }
+        }
+
+        // if there WAS a projectile generated, add it to the list of active projectiles
+<span class="nc bnc" id="L768" title="All 2 branches missed.">        if (possibleProjectile != null) {</span>
+<span class="nc" id="L769">            addThrownProjectile(possibleProjectile);</span>
+        }
+
+        // Assessment 2 extension: apply the stopwatch effect.
+<span class="nc bnc" id="L773" title="All 2 branches missed.">        if (hiddenEventManager.isStopwatchActive()) {</span>
+<span class="nc" id="L774">            gooseManager.setGooseSpeedMultiplier(0.5f);</span>
+        } else {
+<span class="nc" id="L776">            gooseManager.setGooseSpeedMultiplier(1.0f);</span>
+        }
+<span class="nc" id="L778">        gooseManager.update(dt, groundItems);</span>
+
+// Assessment 2 extension: update inventory warning duration.
+<span class="nc" id="L781">        inventoryFullTimer = Math.max(0f, inventoryFullTimer - dt);</span>
+
+// Check ground items in reverse order for safe removal.
+<span class="nc bnc" id="L784" title="All 2 branches missed.">        for (int idx = groundItems.size - 1; idx &gt;= 0; --idx) {</span>
+<span class="nc" id="L785">            Item item = groundItems.get(idx);</span>
+<span class="nc" id="L786">            item.tick(dt);</span>
+
+<span class="nc bnc" id="L788" title="All 2 branches missed.">            boolean bread = item.data.type == ItemType.SLICE_OF_BREAD;</span>
+
+<span class="nc bnc" id="L790" title="All 4 branches missed.">            boolean canCollect = (!item.active || bread)</span>
+<span class="nc bnc" id="L791" title="All 2 branches missed.">                    &amp;&amp; item.getCentre().dst(student.getCentre()) &lt; item.data.pickUpRadius</span>
+<span class="nc bnc" id="L792" title="All 2 branches missed.">                    &amp;&amp; gameMap.hasLineOfSight(student.getCentre(), item.getCentre());</span>
+
+<span class="nc bnc" id="L794" title="All 2 branches missed.">            if (canCollect) {</span>
+<span class="nc bnc" id="L795" title="All 2 branches missed.">                if (student.addItem(item)) {</span>
+<span class="nc" id="L796">                    groundItems.removeIndex(idx);</span>
+<span class="nc" id="L797">                    continue;</span>
+                } else {
+<span class="nc" id="L799">                    inventoryFullTimer = INVENTORY_WARNING_DURATION;</span>
+                }
+            }
+
+<span class="nc bnc" id="L803" title="All 4 branches missed.">            if (item.active &amp;&amp; item.lifetime &lt; 0.0f) {</span>
+<span class="nc bnc" id="L804" title="All 2 branches missed.">                if (bread) {</span>
+<span class="nc" id="L805">                    item.active = false;</span>
+                } else {
+<span class="nc" id="L807">                    groundItems.removeIndex(idx);</span>
+                }
+            }
+        }
+
+        // Move each projectile.
+<span class="nc bnc" id="L813" title="All 2 branches missed.">        for (Projectile projectile : projectiles) {</span>
+<span class="nc" id="L814">            projectile.tick(dt);</span>
+<span class="nc" id="L815">        }</span>
+
+        // check hidden event triggers and update the boss fight
+<span class="nc" id="L818">        hiddenEventManager.checkEvents(dt, student, projectiles, gameMap, getRemainingTime());</span>
+
+        // check if any projectiles are past their lifetime. if they are
+        // turn them into active items.
+<span class="nc bnc" id="L822" title="All 2 branches missed.">        for (int idx = projectiles.size - 1; idx &gt;= 0; idx--) {</span>
+<span class="nc" id="L823">            Projectile projectile = projectiles.get(idx);</span>
+<span class="nc" id="L824">            boolean breadWasEaten = false;</span>
+<span class="nc bnc" id="L825" title="All 2 branches missed.">            if (projectile.data.type == ItemType.SLICE_OF_BREAD) {</span>
+<span class="nc bnc" id="L826" title="All 2 branches missed.">                for (Goose goose : gooseManager.getGeese()) {</span>
+<span class="nc bnc" id="L827" title="All 2 branches missed.">                    if (projectile.collidesWith(goose)</span>
+<span class="nc bnc" id="L828" title="All 2 branches missed.">                            &amp;&amp; gameMap.hasLineOfSight(projectile.getCentre(), goose.getCentre())</span>
+<span class="nc bnc" id="L829" title="All 2 branches missed.">                            &amp;&amp; goose.feed()) {</span>
+<span class="nc" id="L830">                        breadWasEaten = true;</span>
+<span class="nc" id="L831">                        break;</span>
+                    }
+<span class="nc" id="L833">                }</span>
+            }
+
+<span class="nc bnc" id="L836" title="All 2 branches missed.">            if (breadWasEaten) {</span>
+<span class="nc" id="L837">                projectiles.removeIndex(idx);</span>
+<span class="nc" id="L838">                continue;</span>
+            }
+
+<span class="nc bnc" id="L841" title="All 2 branches missed.">            if (projectile.lifetime &lt;= 0f) {</span>
+<span class="nc" id="L842">                groundItems.add(new Item(projectiles.get(idx)));</span>
+<span class="nc bnc" id="L843" title="All 2 branches missed.">                if (projectiles.get(idx).data.type == ItemType.RUBBER_CHICKEN) {</span>
+<span class="nc" id="L844">                    SfxMusic.rubber.play(SfxMusic.getSfxVolume());</span>
+                }
+<span class="nc" id="L846">                projectiles.removeIndex(idx);</span>
+<span class="nc" id="L847">                SfxMusic.itemLand.play(0.5f * SfxMusic.getSfxVolume());</span>
+            }
+        }
+
+<span class="nc" id="L851">        waveManager.update(dt);</span>
+
+        // Assessment 2 extension: activate the final boss after Wave 5.
+<span class="nc bnc" id="L854" title="All 2 branches missed.">        if (waveManager.isFinished()</span>
+<span class="nc bnc" id="L855" title="All 2 branches missed.">                &amp;&amp; gooseManager.isClear() // this ensures that no regular geese are left before the boss fight</span>
+<span class="nc bnc" id="L856" title="All 2 branches missed.">                &amp;&amp; !hiddenEventManager.hasFinalBossStarted()</span>
+<span class="nc bnc" id="L857" title="All 2 branches missed.">                &amp;&amp; getRemainingTime() &gt; 0f</span>
+<span class="nc bnc" id="L858" title="All 2 branches missed.">                &amp;&amp; student.getSanity() &gt; 0) {</span>
+
+<span class="nc" id="L860">            Vector2 bossSpawn = findBossSpawn();</span>
+
+<span class="nc bnc" id="L862" title="All 2 branches missed.">            if (bossSpawn != null) {</span>
+<span class="nc" id="L863">                hiddenEventManager.startFinalBoss(</span>
+                        student,
+<span class="nc" id="L865">                        difficulty.getBossHealth(),</span>
+                        bossSpawn,
+<span class="nc" id="L867">                        getRemainingTime());</span>
+            }
+        }
+
+        if (DebugManager.debugMode) {
+            DebugManager.enqueue_dt(dt);
+        }
+
+<span class="nc" id="L875">        gameState.checkEndConditions(hiddenEventManager.isFinalBossFinished(), student.getSanity());</span>
+<span class="nc" id="L876">    }</span>
+
+    /**
+     * Renders the current state of the game into the spritebatch.
+     */
+    public void render() {
+<span class="nc" id="L882">        ScreenUtils.clear(Color.ORANGE);</span>
+<span class="nc" id="L883">        viewport.apply();</span>
+<span class="nc" id="L884">        OrthographicCamera camera = (OrthographicCamera) viewport.getCamera();</span>
+
+<span class="nc" id="L886">        float halfW = viewport.getWorldWidth() / 2;</span>
+<span class="nc" id="L887">        float halfH = viewport.getWorldHeight() / 2;</span>
+<span class="nc" id="L888">        float camX = student.getCentre().x;</span>
+<span class="nc" id="L889">        float camY = student.getCentre().y;</span>
+
+<span class="nc" id="L891">        camera.position.set(</span>
+<span class="nc" id="L892">                MathUtils.clamp(camX, halfW, gameMap.getWidth() - halfW),</span>
+<span class="nc" id="L893">                MathUtils.clamp(camY, halfH, gameMap.getHeight() - halfH),</span>
+                0);
+
+<span class="nc" id="L896">        camera.update();</span>
+<span class="nc" id="L897">        gameMap.render(camera);</span>
+
+        // draw the see through hidden event glow on top of the map
+<span class="nc" id="L900">        shape.setProjectionMatrix(camera.combined);</span>
+<span class="nc" id="L901">        Gdx.gl.glEnable(GL20.GL_BLEND);</span>
+<span class="nc" id="L902">        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);</span>
+<span class="nc" id="L903">        shape.begin(ShapeType.Filled);</span>
+<span class="nc" id="L904">        hiddenEventManager.drawGlows(shape);</span>
+<span class="nc" id="L905">        shape.end();</span>
+<span class="nc" id="L906">        Gdx.gl.glDisable(GL20.GL_BLEND);</span>
+
+<span class="nc" id="L908">        spriteBatch.setProjectionMatrix(camera.combined);</span>
+<span class="nc" id="L909">        spriteBatch.begin();</span>
+
+        // 0. draw items on the ground
+<span class="nc bnc" id="L912" title="All 2 branches missed.">        for (Item item : groundItems) {</span>
+<span class="nc" id="L913">            item.draw(spriteBatch);</span>
+<span class="nc" id="L914">        }</span>
+
+        // 1. draw student
+<span class="nc" id="L917">        student.draw(spriteBatch);</span>
+
+        // 2. draw geese + boss goose when boss is on
+<span class="nc" id="L920">        gooseManager.draw(spriteBatch);</span>
+<span class="nc" id="L921">        hiddenEventManager.draw(spriteBatch);</span>
+
+        // 3. draw projectiles
+<span class="nc bnc" id="L924" title="All 2 branches missed.">        for (Projectile projectile : projectiles) {</span>
+            // the item grows and then shrinks in the air,
+            // it looks like it is thrown in an arc
+<span class="nc" id="L927">            float t = projectile.lifetime / projectile.data.projectileLifetime;</span>
+<span class="nc" id="L928">            projectile.getSprite().setAlpha(0.8f);</span>
+<span class="nc" id="L929">            projectile.getSprite().setScale(</span>
+                    0.5f + 1.1f * (t) * (1.0f - t));
+<span class="nc" id="L931">            projectile.draw(spriteBatch);</span>
+<span class="nc" id="L932">        }</span>
+<span class="nc" id="L933">        spriteBatch.end();</span>
+
+        // Draw foreground map tiles over the characters.
+<span class="nc" id="L936">        gameMap.renderForeground(camera);</span>
+
+<span class="nc" id="L938">        drawAimMarker(camera);</span>
+<span class="nc" id="L939">        drawInventory();</span>
+
+        if (DebugManager.debugMode) {
+            DebugManager.tick(this, hiddenEventManager, gameMap.getWalls());
+        }
+<span class="nc" id="L944">    }</span>
+
+    /**
+     * Draws the aiming markers displayed when holding right click
+     *
+     * @param camera the camera to set the marker positioning
+     */
+    private void drawAimMarker(OrthographicCamera camera) {
+<span class="nc bnc" id="L952" title="All 6 branches missed.">        if (!isRunning() || !studentController.isAiming() || !student.getLandingPoint(aimPoint)) {</span>
+<span class="nc" id="L953">            return;</span>
+        }
+
+<span class="nc" id="L956">        Item item = student.getSelectedItem();</span>
+<span class="nc bnc" id="L957" title="All 2 branches missed.">        boolean scary = item.data.gooseScareRadius &gt; 0.0f;</span>
+<span class="nc bnc" id="L958" title="All 2 branches missed.">        Color colour = scary ? Color.RED : Color.YELLOW;</span>
+
+<span class="nc" id="L960">        float pulse = 5.0f + 1.5f * MathUtils.sin(getElapsedTime() * 6.0f);</span>
+
+<span class="nc" id="L962">        Vector2 start = student.getCentre();</span>
+<span class="nc" id="L963">        aimPoint.lerp(start, 1f - gameMap.clearFraction(start, aimPoint, student.getCollision().radius));</span>
+<span class="nc" id="L964">        int dots = (int) (start.dst(aimPoint) / AIM_DOT_GAP);</span>
+
+<span class="nc" id="L966">        shape.setProjectionMatrix(camera.combined);</span>
+
+<span class="nc" id="L968">        shape.begin(ShapeType.Filled);</span>
+<span class="nc" id="L969">        shape.setColor(colour);</span>
+<span class="nc bnc" id="L970" title="All 2 branches missed.">        for (int i = 1; i &lt; dots; i++) {</span>
+<span class="nc" id="L971">            float t = (float) i / dots;</span>
+<span class="nc" id="L972">            float x = start.x + (aimPoint.x - start.x) * t;</span>
+<span class="nc" id="L973">            float y = start.y + (aimPoint.y - start.y) * t;</span>
+<span class="nc" id="L974">            shape.circle(x, y, 1.0f);</span>
+        }
+<span class="nc" id="L976">        shape.circle(aimPoint.x, aimPoint.y, 1.5f);</span>
+<span class="nc" id="L977">        shape.end();</span>
+
+<span class="nc" id="L979">        shape.begin(ShapeType.Line);</span>
+<span class="nc" id="L980">        shape.setColor(colour);</span>
+<span class="nc" id="L981">        shape.circle(aimPoint.x, aimPoint.y, pulse);</span>
+<span class="nc" id="L982">        shape.end();</span>
+<span class="nc" id="L983">    }</span>
+
+    /**
+     * Part of rendering that draws inventory items to screen
+     */
+    private void drawInventory() {
+<span class="nc" id="L989">        float screenW = Gdx.graphics.getWidth();</span>
+<span class="nc" id="L990">        float screenH = Gdx.graphics.getHeight();</span>
+<span class="nc" id="L991">        hudMatrix.setToOrtho2D(0, 0, screenW, screenH);</span>
+
+        // the game viewport is still active, switch back to the
+        // full window before drawing the HUD
+<span class="nc" id="L995">        Gdx.gl.glViewport(0, 0, (int) screenW, (int) screenH);</span>
+<span class="nc" id="L996">        spriteBatch.setProjectionMatrix(hudMatrix);</span>
+<span class="nc" id="L997">        spriteBatch.begin();</span>
+<span class="nc bnc" id="L998" title="All 2 branches missed.">        for (int i = 0; i &lt; Student.MAX_INVENTORY_SIZE; i++) {</span>
+<span class="nc bnc" id="L999" title="All 2 branches missed.">            if (student.getItem(i) == null) {</span>
+<span class="nc" id="L1000">                continue;</span>
+            }
+<span class="nc" id="L1002">            float slotX = 50.0f + 35.0f * i;</span>
+<span class="nc" id="L1003">            student.getItem(i).getSprite().setCenter(slotX, 50.0f);</span>
+
+<span class="nc" id="L1005">            student.getItem(i).getSprite().setScale(3.0f);</span>
+
+<span class="nc bnc" id="L1007" title="All 2 branches missed.">            boolean selected = student.getSelectedSlot() == i;</span>
+<span class="nc bnc" id="L1008" title="All 2 branches missed.">            if (selected) {</span>
+<span class="nc" id="L1009">                student.getItem(i).getSprite().setScale(4.0f);</span>
+            }
+
+<span class="nc" id="L1012">            student.getItem(i).getSprite().draw(spriteBatch);</span>
+
+            // The tenth slot uses the 0 key
+<span class="nc" id="L1015">            int key = (i + 1) % 10;</span>
+<span class="nc bnc" id="L1016" title="All 2 branches missed.">            String label = selected ? &quot;[&quot; + key + &quot;]&quot; : Integer.toString(key);</span>
+<span class="nc" id="L1017">            hudLayout.setText(hudFont, label);</span>
+<span class="nc" id="L1018">            hudFont.draw(spriteBatch, hudLayout, slotX - hudLayout.width / 2f, 29f);</span>
+        }
+<span class="nc" id="L1020">        spriteBatch.end();</span>
+<span class="nc" id="L1021">    }</span>
+
+    // Assessment 2 extension: show the boss introduction once per game.
+<span class="nc" id="L1024">    private boolean bossIntroductionAcknowledged = false;</span>
+
+    /**
+     * Part of rendering that puts events onto the screen
+     */
+    private void drawEventHud() {
+<span class="nc" id="L1030">        String message = hiddenEventManager.getMessage();</span>
+<span class="nc" id="L1031">        String bossStatus = hiddenEventManager.getBossStatus();</span>
+<span class="nc" id="L1032">        String waveMessage = waveManager.getMessage();</span>
+<span class="nc bnc" id="L1033" title="All 6 branches missed.">        if (message.isEmpty() &amp;&amp; bossStatus.isEmpty() &amp;&amp; waveMessage.isEmpty()) {</span>
+<span class="nc" id="L1034">            return;</span>
+        }
+
+<span class="nc" id="L1037">        float screenW = Gdx.graphics.getWidth();</span>
+<span class="nc" id="L1038">        float screenH = Gdx.graphics.getHeight();</span>
+<span class="nc" id="L1039">        hudMatrix.setToOrtho2D(0, 0, screenW, screenH);</span>
+
+<span class="nc" id="L1041">        Gdx.gl.glViewport(0, 0, (int) screenW, (int) screenH);</span>
+<span class="nc" id="L1042">        spriteBatch.setProjectionMatrix(hudMatrix);</span>
+<span class="nc" id="L1043">        spriteBatch.begin();</span>
+
+<span class="nc" id="L1045">        float y = screenH - 70.0f;</span>
+
+<span class="nc bnc" id="L1047" title="All 2 branches missed.">        if (!waveMessage.isEmpty()) {</span>
+<span class="nc" id="L1048">            hudLayout.setText(hudFont, waveMessage);</span>
+<span class="nc" id="L1049">            hudFont.draw(spriteBatch, hudLayout, (screenW - hudLayout.width) / 2.0f, y);</span>
+<span class="nc" id="L1050">            y -= hudLayout.height + 12.0f;</span>
+        }
+
+<span class="nc bnc" id="L1053" title="All 2 branches missed.">        if (!message.isEmpty()) {</span>
+<span class="nc" id="L1054">            hudLayout.setText(hudFont, message);</span>
+<span class="nc" id="L1055">            hudFont.draw(spriteBatch, hudLayout, (screenW - hudLayout.width) / 2.0f, y);</span>
+<span class="nc" id="L1056">            y -= hudLayout.height + 12.0f;</span>
+        }
+
+<span class="nc bnc" id="L1059" title="All 2 branches missed.">        if (!bossStatus.isEmpty()) {</span>
+<span class="nc" id="L1060">            hudLayout.setText(hudFont, bossStatus);</span>
+<span class="nc" id="L1061">            hudFont.draw(spriteBatch, hudLayout, (screenW - hudLayout.width) / 2.0f, y);</span>
+        }
+
+<span class="nc" id="L1064">        spriteBatch.end();</span>
+<span class="nc" id="L1065">    }</span>
+
+    /**
+     * Pauses game
+     */
+    public void pause() {
+<span class="nc" id="L1071">        gooseManager.pauseSounds();</span>
+<span class="nc" id="L1072">    }</span>
+
+    /**
+     * Resumes game
+     */
+    public void resume() {
+<span class="nc" id="L1078">        gooseManager.resumeSounds();</span>
+<span class="nc" id="L1079">    }</span>
+
+    /**
+     * Stops game
+     */
+    public void stop() {
+<span class="nc" id="L1085">        gooseManager.stopSounds();</span>
+<span class="nc" id="L1086">    }</span>
+
+    /**
+     * Disposes of memory it no longer needs
+     */
+    public void dispose() {
+<span class="nc" id="L1092">        hiddenEventManager.dispose();</span>
+<span class="nc" id="L1093">        hudFont.dispose();</span>
+<span class="nc" id="L1094">        stop();</span>
+<span class="nc" id="L1095">        shape.dispose();</span>
+<span class="nc" id="L1096">        gameMap.dispose();</span>
+<span class="nc" id="L1097">        spriteBatch.dispose();</span>
+<span class="nc" id="L1098">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

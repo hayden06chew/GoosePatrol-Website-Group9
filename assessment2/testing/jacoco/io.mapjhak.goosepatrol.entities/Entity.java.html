@@ -1,0 +1,211 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Entity.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">core</a> &gt; <a href="index.source.html" class="el_package">io.mapjhak.goosepatrol.entities</a> &gt; <span class="el_source">Entity.java</span></div><h1>Entity.java</h1><pre class="source lang-java linenums">package io.mapjhak.goosepatrol.entities;
+
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.g2d.Sprite;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.math.Circle;
+import com.badlogic.gdx.math.MathUtils;
+
+/**
+ * Entity stores a
+ * {@link com.badlogic.gdx.graphics.g2d.Sprite}, a
+ * collision geometry {@link com.badlogic.gdx.math.Circle}, and its centre,
+ * and rotation.
+ * 
+ * It is a generic class for any object with a texture and collision detection.
+ */
+
+public class Entity {
+
+    private Sprite sprite;
+    private Circle collision;
+    private Vector2 centre;
+    private float rotation;
+
+    // Java has no default parameter values, the constructors are overloaded instead
+
+    /**
+     * @param texture  for the sprite of this entity
+     * @param centre   of this entity
+     * @param rotation of this entity
+     * @param radius   of the collision geometry circle of this entity
+     */
+    public Entity(
+            Texture texture,
+            Vector2 centre,
+            float rotation,
+<span class="fc" id="L39">            float radius) {</span>
+<span class="fc" id="L40">        sprite = new Sprite(texture);</span>
+
+        // Note for future editors. If you need to edit a sprite,
+        // It may make more sense for you to set its centre
+        // The Sprite.setPosition method bases itself off of the lower right corner.
+<span class="fc" id="L45">        sprite.setCenter(centre.x, centre.y);</span>
+<span class="fc" id="L46">        collision = new Circle(centre, radius);</span>
+
+<span class="fc" id="L48">        this.centre = centre;</span>
+<span class="fc" id="L49">        this.rotation = rotation;</span>
+<span class="fc" id="L50">    }</span>
+
+    /**
+     * Alternative constructor with a
+     * {@link com.badlogic.gdx.graphics.g2d.TextureRegion}
+     * for animated sprites
+     * 
+     * @param textureRegion for the sprite of this entity
+     * @param centre        of this entity
+     * @param rotation      of this entity
+     * @param radius        of the collision geometry circle of this entity
+     */
+    public Entity(
+            TextureRegion textureRegion,
+            Vector2 centre,
+            float rotation,
+<span class="fc" id="L66">            float radius) {</span>
+<span class="fc" id="L67">        sprite = new Sprite(textureRegion);</span>
+
+        // setCenter is used because Sprite.setPosition works from the bottom left
+        // corner
+<span class="fc" id="L71">        sprite.setCenter(centre.x, centre.y);</span>
+<span class="fc" id="L72">        collision = new Circle(centre, radius);</span>
+
+<span class="fc" id="L74">        this.centre = centre;</span>
+<span class="fc" id="L75">        this.rotation = rotation;</span>
+<span class="fc" id="L76">    }</span>
+
+    /**
+     * Rotation is set to 0.0f and colliision geometry circle is set to a
+     * size automatically
+     * 
+     * @param texture for the sprite of this entity
+     * @param centre  of this entity
+     */
+    public Entity(
+            Texture texture,
+<span class="nc" id="L87">            Vector2 centre) {</span>
+<span class="nc" id="L88">        sprite = new Sprite(texture);</span>
+<span class="nc" id="L89">        sprite.setCenter(centre.x, centre.y);</span>
+<span class="nc" id="L90">        collision = new Circle(centre, 1.0f);</span>
+
+<span class="nc" id="L92">        this.centre = centre;</span>
+<span class="nc" id="L93">        rotation = 0.0f;</span>
+
+        // hitbox radius is half of the smaller side of the sprite
+<span class="nc" id="L96">        collision.setRadius(</span>
+<span class="nc" id="L97">                Math.min(this.sprite.getHeight(), this.sprite.getWidth()) * 0.5f);</span>
+<span class="nc" id="L98">    }</span>
+
+    /**
+     * Rotation is set to 0.0f, positioned at (0.0f, 0.0f) and colliision geometry
+     * circle is set to a
+     * size automatically
+     * 
+     * @param texture for the sprite of this entity
+     */
+    public Entity(
+<span class="nc" id="L108">            Texture texture) {</span>
+<span class="nc" id="L109">        sprite = new Sprite(texture);</span>
+<span class="nc" id="L110">        centre = new Vector2(0.0f, 0.0f);</span>
+
+<span class="nc" id="L112">        sprite.setCenter(centre.x, centre.y);</span>
+<span class="nc" id="L113">        collision = new Circle(centre, 1.0f);</span>
+
+<span class="nc" id="L115">        rotation = 0.0f;</span>
+
+<span class="nc" id="L117">        collision.setRadius(</span>
+<span class="nc" id="L118">                Math.min(this.sprite.getHeight(), this.sprite.getWidth()) * 0.5f);</span>
+<span class="nc" id="L119">    }</span>
+
+    // Getters
+
+    public Sprite getSprite() {
+<span class="nc" id="L124">        return sprite;</span>
+    }
+
+    public Circle getCollision() {
+<span class="nc" id="L128">        return collision;</span>
+    }
+
+    public Vector2 getCentre() {
+<span class="nc" id="L132">        return centre;</span>
+    }
+
+    public float getRotation() {
+<span class="nc" id="L136">        return rotation;</span>
+    }
+
+    // Setters
+
+    public void setCentre(Vector2 newCentre) {
+        // stores the given vector itself, not a copy
+<span class="nc" id="L143">        centre = newCentre;</span>
+<span class="nc" id="L144">        sprite.setCenter(newCentre.x, newCentre.y);</span>
+<span class="nc" id="L145">        collision.setPosition(newCentre);</span>
+<span class="nc" id="L146">    }</span>
+
+    public void setRotation(float newRotation) {
+<span class="nc" id="L149">        rotation = newRotation;</span>
+        // rotation is kept in radians but sprite wants degrees
+<span class="nc" id="L151">        sprite.setRotation(newRotation * MathUtils.radiansToDegrees);</span>
+<span class="nc" id="L152">    }</span>
+
+    public void setTexture(Texture newTexture) {
+<span class="nc" id="L155">        sprite.setTexture(newTexture);</span>
+<span class="nc" id="L156">    }</span>
+
+    // Entity Methods
+
+    /**
+     * @param otherEntity to check collision with
+     * @return true if this entity collides with otherEntity
+     */
+    public boolean collidesWith(Entity otherEntity) {
+<span class="nc" id="L165">        return collision.overlaps(</span>
+                otherEntity.collision);
+    }
+
+    /**
+     * Draw this entity
+     * 
+     * @param batch to draw this entity into
+     */
+    public void draw(SpriteBatch batch) {
+<span class="nc" id="L175">        sprite.draw(batch);</span>
+<span class="nc" id="L176">    }</span>
+
+    /**
+     * Move in the rotation direction
+     * 
+     * @param distance to move along
+     */
+    public void moveFacing(float distance) {
+        // rotation is in radians, cos and sin turn it into x and y step
+<span class="nc" id="L185">        setCentre(centre.add(</span>
+<span class="nc" id="L186">                distance * MathUtils.cos(this.rotation),</span>
+<span class="nc" id="L187">                distance * MathUtils.sin(this.rotation)));</span>
+<span class="nc" id="L188">    }</span>
+
+    /**
+     * Moves centre
+     * 
+     * @param dv move vector
+     */
+    public void moveCentre(Vector2 dv) {
+        // centre.add() changes centre itself,
+        // setCentre then moves the sprite and hitbox with it
+<span class="nc" id="L198">        setCentre(</span>
+<span class="nc" id="L199">                centre.add(dv));</span>
+<span class="nc" id="L200">    }</span>
+
+    /**
+     * Run every frame for any entity class. Nothing happens for the base Entity,
+     * but each class @Override's tick() do their actions.
+     * 
+     * @param dt time since last frame in seconds
+     */
+    public void tick(float dt) {
+<span class="nc" id="L209">    };</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

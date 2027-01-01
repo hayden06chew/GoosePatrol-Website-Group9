@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ScoreCalculator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">core</a> &gt; <a href="index.source.html" class="el_package">io.mapjhak.goosepatrol.managers</a> &gt; <span class="el_source">ScoreCalculator.java</span></div><h1>ScoreCalculator.java</h1><pre class="source lang-java linenums">package io.mapjhak.goosepatrol.managers;
+
+import io.mapjhak.goosepatrol.components.Difficulty;
+
+/**
+ * Assessment 2 extension. Calculates the final score from the player's
+ * performance.
+ */
+<span class="nc" id="L9">public class ScoreCalculator {</span>
+
+    private static final int BREAD_POINTS = 5;
+    private static final int GOOSE_FED_POINTS = 20;
+    private static final int RUBBER_CHICKEN_POINTS = 10;
+    private static final int TOY_GOOSE_POINTS = 10;
+    private static final int POWER_UP_POINTS = 15;
+    private static final int DISTRACTION_POINTS = 5;
+    private static final int BOSS_HIT_POINTS = 25;
+    private static final int TIME_POINTS_PER_SECOND = 5;
+
+    /**
+     * Calculates points earned from using inventory items.
+     */
+    public static int calculateItemScore(
+            int breadUsed,
+            int rubberChickensUsed,
+            int toyGeeseUsed,
+            int powerUpsUsed) {
+<span class="fc" id="L28">        return breadUsed * BREAD_POINTS</span>
+                + rubberChickensUsed * RUBBER_CHICKEN_POINTS
+                + toyGeeseUsed * TOY_GOOSE_POINTS
+                + powerUpsUsed * POWER_UP_POINTS;
+    }
+
+    /**
+     * Calculates points from feeding regular geese.
+     */
+    public static int calculateGooseScore(int geeseFed) {
+<span class="fc" id="L38">        return geeseFed * GOOSE_FED_POINTS;</span>
+    }
+
+    /**
+     * Calculates points from successful distractions.
+     */
+    public static int calculateDistractionScore(int geeseDistracted) {
+<span class="fc" id="L45">        return geeseDistracted * DISTRACTION_POINTS;</span>
+    }
+
+    /**
+     * Calculates points earned during the boss encounter, including the
+     * existing victory reward or defeat penalty.
+     */
+    public static int calculateBossScore(
+            int bossHits, int outcomePoints) {
+<span class="fc" id="L54">        return bossHits * BOSS_HIT_POINTS + outcomePoints;</span>
+    }
+
+    /**
+     * Rewards players for completing the game quickly. Time bonuses are only
+     * awarded upon victory.
+     */
+    public static int calculateTimeBonus(
+            float remainingTime, boolean won) {
+<span class="fc bfc" id="L63" title="All 2 branches covered.">        if (!won) {</span>
+<span class="fc" id="L64">            return 0;</span>
+        }
+
+<span class="fc" id="L67">        return (int) (Math.max(0, remainingTime)</span>
+                * TIME_POINTS_PER_SECOND);
+    }
+
+    /**
+     * Returns the score multiplier for the selected difficulty.
+     */
+    public static float getDifficultyMultiplier(
+            Difficulty difficulty) {
+<span class="fc bfc" id="L76" title="All 3 branches covered.">        return switch (difficulty) {</span>
+            case BEGINNER -&gt;
+<span class="fc" id="L78">                1.0f;</span>
+            case NORMAL -&gt;
+<span class="fc" id="L80">                1.5f;</span>
+            case EXPERT -&gt;
+<span class="fc" id="L82">                2.0f;</span>
+        };
+    }
+
+    /**
+     * Combines all score components and applies the difficulty multiplier.
+     */
+    public static int calculateFinalScore(
+            int itemScore,
+            int gooseScore,
+            int distractionScore,
+            int eventScore,
+            int bossScore,
+            int achievementBonus,
+            int timeBonus,
+            Difficulty difficulty) {
+<span class="fc" id="L98">        int baseScore = itemScore</span>
+                + gooseScore
+                + distractionScore
+                + eventScore
+                + bossScore
+                + achievementBonus
+                + timeBonus;
+
+<span class="fc" id="L106">        return Math.round(</span>
+<span class="fc" id="L107">                baseScore * getDifficultyMultiplier(difficulty));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

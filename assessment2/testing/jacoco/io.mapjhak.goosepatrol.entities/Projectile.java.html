@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Projectile.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">core</a> &gt; <a href="index.source.html" class="el_package">io.mapjhak.goosepatrol.entities</a> &gt; <span class="el_source">Projectile.java</span></div><h1>Projectile.java</h1><pre class="source lang-java linenums">package io.mapjhak.goosepatrol.entities;
+
+import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.math.Vector2;
+import io.mapjhak.goosepatrol.components.GameMap;
+import io.mapjhak.goosepatrol.components.ItemData;
+import io.mapjhak.goosepatrol.components.ItemType;
+
+// remove after item gets its own ItemType enum.
+// Projectile class implements the active versions of Items that move
+// in a given direction.
+/**
+ * Projectile objects are flying entities which go across the map and eventually
+ * land somewhere. They are paired with
+ * {@link io.mapjhak.goosepatrol.entities.Item}s, so every item can be a
+ * projectile and vice versa
+ */
+public class Projectile extends Entity {
+
+    /**
+     * {@link io.mapjhak.goosepatrol.components.ItemData} instance to store
+     * information specifically about this projectile
+     */
+    public ItemData data;
+    /**
+     * How much time this projectile has before it lands as an active item
+     */
+    public float lifetime;
+    float speed;
+
+    // Keep the landing spot clear enough for the player to pick the item up.
+    public void limitThrow(GameMap map, float radius) {
+<span class="nc" id="L33">        Vector2 end = new Vector2(MathUtils.cos(getRotation()), MathUtils.sin(getRotation()))</span>
+<span class="nc" id="L34">                .scl(speed * lifetime).add(getCentre());</span>
+<span class="nc" id="L35">        lifetime *= map.clearFraction(getCentre(), end, radius);</span>
+<span class="nc" id="L36">    }</span>
+
+    /**
+     * @param type      the type of item to be a projectile
+     * @param moveSpeed how fast the projectile moves
+     * @param student   the student that threw the projectile
+     */
+    Projectile(
+            ItemType type,
+            float moveSpeed,
+            Student student) {
+<span class="nc" id="L47">        super(</span>
+<span class="nc" id="L48">                ItemData.getFromType(type).texture);</span>
+<span class="nc" id="L49">        speed = moveSpeed;</span>
+<span class="nc" id="L50">        data = ItemData.getFromType(type);</span>
+<span class="nc" id="L51">        lifetime = ItemData.getFromType(type).projectileLifetime;</span>
+
+<span class="nc" id="L53">        setRotation(student.getRotation());</span>
+<span class="nc" id="L54">    }</span>
+
+    /**
+     * @param item      the item directly, instead of type
+     * @param moveSpeed how fast the projectile moves
+     * @param student   the student that threw the projectile
+     */
+    Projectile(Item item, float moveSpeed, Student student) {
+<span class="nc" id="L62">        super(</span>
+<span class="nc" id="L63">                item.getSprite().getTexture(),</span>
+<span class="nc" id="L64">                item.getCentre(),</span>
+<span class="nc" id="L65">                item.getRotation(),</span>
+<span class="nc" id="L66">                item.getCollision().radius);</span>
+
+<span class="nc" id="L68">        data = item.data;</span>
+<span class="nc" id="L69">        lifetime = item.data.projectileLifetime;</span>
+
+<span class="nc" id="L71">        speed = moveSpeed;</span>
+<span class="nc" id="L72">        setRotation(student.getRotation());</span>
+<span class="nc" id="L73">    }</span>
+
+    /**
+     * (non-Javadoc) Check if this projectile collides with any other entity.
+     *
+     * @see
+     *      io.mapjhak.goosepatrol.entities.Entity#collidesWith(io.mapjhak.goosepatrol.entities.Entity)
+     */
+    public boolean collidesWith(Entity entity) {
+<span class="nc" id="L82">        return entity.collidesWith(this);</span>
+    }
+
+    /**
+     * (non-Javadoc) Moves projectile and updates lifetime
+     *
+     * @see io.mapjhak.goosepatrol.entities.Entity#tick(float)
+     */
+
+    /**
+     * Assessment 2 extension. Creates an additional projectile for Bread Double
+     * Shot.
+     */
+    public Projectile copyForDoubleShot(Student student) {
+<span class="nc" id="L96">        Item item = new Item(data.type);</span>
+<span class="nc" id="L97">        item.setCentre(getCentre().cpy());</span>
+
+<span class="nc" id="L99">        Projectile copy = item.toProjectile(student, speed);</span>
+<span class="nc" id="L100">        copy.setRotation(getRotation());</span>
+
+<span class="nc" id="L102">        return copy;</span>
+    }
+
+    @Override
+    public void tick(float dt) {
+<span class="nc" id="L107">        moveFacing(Math.min(dt, lifetime) * speed);</span>
+<span class="nc" id="L108">        lifetime -= dt;</span>
+<span class="nc" id="L109">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

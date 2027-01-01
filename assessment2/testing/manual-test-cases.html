@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual Testing | Goose Patrol – Assessment 2</title>
+<style>
+:root{color-scheme:light;--ink:#172b37;--muted:#465a65;--line:#d6dee1;--paper:#fff;--accent:#126b56;--soft:#eaf5ef}
+*{box-sizing:border-box}body{margin:0;background:#f4f7f7;font:15px/1.55 system-ui,-apple-system,Segoe UI,Arial,sans-serif;color:var(--ink)}
+main{max-width:1250px;margin:auto;padding:2rem 1.4rem 3rem}
+header{border-bottom:2px solid var(--ink);padding-bottom:1rem;margin-bottom:1.25rem}h1{font-size:clamp(1.65rem,3vw,2.45rem);line-height:1.16;margin:.4rem 0}h2{font-size:1.35rem;margin:2rem 0 .8rem}p{margin:.6rem 0}
+a{color:#075d9b;text-decoration:underline;text-underline-offset:3px}nav{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;margin:1rem 0}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.5rem 1.5rem;background:var(--paper);border:1px solid var(--line);padding:1rem 1.2rem;border-radius:6px}.meta dt{font-weight:650;color:var(--muted);font-size:.85rem}.meta dd{margin:0 0 .45rem}
+.summary{margin:1rem 0;background:var(--soft);border-left:4px solid var(--accent);padding:.8rem 1rem}.small{color:var(--muted);font-size:.91rem}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:var(--paper)}
+table{border-collapse:collapse;width:100%;min-width:850px}caption{text-align:left;padding:.7rem 1rem;font-weight:600;background:#edf1f2}
+th,td{text-align:left;vertical-align:top;padding:.75rem;border-bottom:1px solid var(--line)}
+th{background:#e3ebed;font-size:.9rem}tr:last-child td{border-bottom:0}td:first-child{font-weight:700;white-space:nowrap}td:nth-child(2){width:21%}td:nth-child(3){width:29%}td:nth-child(4){width:26%}td:last-child{min-width:100px}
+.pass{color:#095c43;font-weight:700}.req{display:block;margin-top:.35rem;font-size:.8rem;color:var(--muted);overflow-wrap:anywhere}.scope{display:block;font-size:.84rem;margin-top:.4rem;color:var(--muted)}
+footer{border-top:1px solid var(--line);margin-top:2rem;padding-top:.8rem;color:var(--muted)}
+@media print{body{background:#fff}main{max-width:none;padding:0}table{min-width:0;font-size:10pt}th,td{padding:.35rem}tr{break-inside:avoid}nav{display:none}.tablewrap{overflow:visible}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<p class="small">ENG1 Group Assessment 2 · COM00019I · Cohort 4, Group 9 (GooseGo!)</p>
+<h1>Goose Patrol — Manual Test Cases</h1>
+<p>Supporting material for Test2, Section 4.3</p>
+</header>
+<dl class="meta">
+<div><dt>Test date</dt><dd>1 January 2027</dd></div>
+<div><dt>Tester</dt><dd>Hayden Chew</dd></div>
+<div><dt>Environment</dt><dd>Windows, Java 17</dd></div>
+<div><dt>Build</dt><dd>GoosePatrol-1.0.0.jar</dd></div>
+<div><dt>Version</dt><dd><a href="https://github.com/Khalid-Huseyn/GoosePatrol-Group9/pull/21">PR #21</a>, merge commit <code>7ad6b1f</code></dd></div>
+<div><dt>Test approach</dt><dd>Manual functional and end-to-end checks</dd></div>
+</dl>
+<div class="summary"><strong>32 test cases · 32 reported passes · 0 reported failures.</strong><br>Results reflect the tester’s confirmations for each group. Detailed per-case observations and screenshots were not recorded; the procedures below document the intended test conditions.</div>
+<nav aria-label="Test materials"><a href="junit/index.html">JUnit test results</a><a href="jacoco/index.html">JaCoCo coverage report</a><a href="#group-A">Group A</a><a href="#group-B">Group B</a><a href="#group-C">Group C</a></nav>
+<section id="group-A"><h2>Group A — Application, interface and navigation</h2><div class="tablewrap"><table><caption>10 cases — 10 reported passes</caption><thead><tr><th scope="col">ID</th><th scope="col">Test / Requirements</th><th scope="col">Procedure</th><th scope="col">Expected result</th><th scope="col">Reported result</th></tr></thead><tbody><tr><td>MT01</td><td><strong>Executable launch</strong><span class="req">QR_PORTABILITY, QR_DEPLOYABILITY</span></td><td>Build the executable JAR from main and launch it explicitly with Java 17 on Windows.</td><td>Title screen opens without a crash.</td><td><span class="pass">Pass</span></td></tr>
+<tr><td>MT02</td><td><strong>Setup options</strong><span class="req">FR_DIFFICULTY_SELECT, FR_MAP_SELECT</span></td><td>Open Setup from the title screen. Inspect difficulty options (Beginner, Normal, Expert) and map selection.</td><td>Difficulty and map options are available.</td><td><span class="pass">Pass</span></td></tr>
+<tr><td>MT03</td><td><strong>Daytime map</strong><span class="req">FR_MAP_SELECT</span></td><td>Select the daytime Campus West map and begin a new game.</td><td>Daytime map loads and displays correctly.</td><td><span class="pass">Pass</span></td></tr>
+<tr><td>MT04</td><td><strong>Night-time map</strong><span class="req">FR_MAP_SELECT</span></td><td>Return to Setup, select the night-time Campus West map and start a new game.</td><td>Night-time map variant loads and displays correctly.</td><td><span class="pass">Pass</span></td></tr>
+<tr><td>MT05</td><td><strong>Tutorial</strong><span class="req">FR_TUTORIAL</span></td><td>Open the tutorial from the setup flow and inspect the instructions.</td><td>The gameplay instructions are accessible and displayed.</td><td><span class="pass">Pass</span></td></tr>
+<tr><td>MT06</td><td><strong>Initial pause</strong><span class="req">FR_PAUSE_STATE</span></td><td>Start a fresh game and inspect the initial state before resuming.</td><td>Gameplay begins paused.</td><td><span class="pass">Pass</span></td></tr>
+<tr><td>MT07</td><td><strong>Pause and resume</strong><span class="req">FR_TIMER, FR_PAUSE_STATE</span></td><td>Resume the game, note the timer, pause and wait briefly; then resume again.</td><td>The timer stops during pause and continues after resuming.</td><td><span class="pass">Pass</span></td></tr>
+<tr><td>MT08</td><td><strong>Player collision and bounds</strong><span class="req">FR_MAP_COLLISION</span></td><td>Move the player towards a collidable wall and towards the map edge.</td><td>The player cannot pass through the obstacle or leave the map.</td><td><span class="pass">Pass</span></td></tr>
+<tr><td>MT09</td><td><strong>Audio controls</strong><span class="req">FR_AUDIO_SETTINGS, QR_ACCESSIBILITY</span></td><td>Open Settings and adjust the music and sound effects volume controls; listen to the corresponding audio.</td><td>Music and sound effects respond to their volume settings.</td><td><span class="pass">Pass</span></td></tr>
+<tr><td>MT10</td><td><strong>Restart</strong><span class="req">FR_TIMER, FR_PAUSE_STATE</span></td><td>Play briefly, then use the restart option and inspect initial game state.</td><td>Timer and gameplay state reset for the next game.</td><td><span class="pass">Pass</span></td></tr>
+</tbody></table></div></section>
+<section id="group-B"><h2>Group B — Gameplay mechanics</h2><div class="tablewrap"><table><caption>12 cases — 12 reported passes</caption><thead><tr><th scope="col">ID</th><th scope="col">Test / Requirements</th><th scope="col">Procedure</th><th scope="col">Expected result</th><th scope="col">Reported result</th></tr></thead><tbody><tr><td>MT11</td><td><strong>Starting inventory</strong><span class="req">UR_INVENTORY</span></td><td>Start a fresh game and inspect the starting inventory.</td><td>Six bread slices, one Rubber Chicken and one Toy Goose are available.</td><td><span class="pass">Pass</span></td></tr>
+<tr><td>MT12</td><td><strong>Inventory selection</strong><span class="req">FR_INVENTORY_INDICATOR, UR_USE_ITEMS</span></td><td>Select different slots using number keys and the mouse wheel.</td><td>The selected slot changes and is visibly highlighted.</td><td><span class="pass">Pass</span></td></tr>
+<tr><td>MT13</td><td><strong>Feed a regular goose</strong><span class="req">UR_GEESE, UR_USE_ITEMS</span></td><td>Select bread, aim at a regular goose and throw bread so it is fed.</td><td>The regular goose responds to the successful feed.</td><td><span class="pass">Pass</span></td></tr>
+<tr><td>MT14</td><td><strong>Distraction items</strong><span class="req">UR_USE_ITEMS</span></td><td>Use a Rubber Chicken and a Toy Goose near regular geese according to the tutorial.</td><td>The two items produce their intended scare or distraction effects.</td><td><span class="pass">Pass</span></td></tr>
+<tr><td>MT15</td><td><strong>Bread recovery</strong><span class="req">FR_ITEM_RECOVERY</span></td><td>Throw bread into a clear area without feeding a goose; approach and collect the recoverable bread.</td><td>The unconsumed bread can be returned to the inventory.</td><td><span class="pass">Pass</span></td></tr>
+<tr><td>MT16</td><td><strong>Item collection</strong><span class="req">UR_INVENTORY, FR_INVENTORY_INDICATOR</span></td><td>With free inventory space, walk over an available pickup and inspect the inventory.</td><td>The collected item is added and the inventory display updates.</td><td><span class="pass">Pass</span></td></tr>
+<tr><td>MT17</td><td><strong>Full inventory</strong><span class="req">FR_INVENTORY_FULL</span></td><td>Fill available inventory slots and attempt to collect an additional item.</td><td>The extra item is not collected and the full-inventory warning appears.</td><td><span class="pass">Pass</span></td></tr>
+<tr><td>MT18</td><td><strong>Power-up effects</strong><span class="req">UR_POWERUPS, FR_POWERUP_EFFECT</span></td><td>Collect an available power-up and use it according to the game instructions; observe its effect.</td><td>The tested power-up produces its intended gameplay effect.</td><td><span class="pass">Pass</span><span class="scope">The group-level result was confirmed; individual power-up types and durations were not recorded.</span></td></tr>
+<tr><td>MT19</td><td><strong>Periodic item spawning</strong><span class="req">FR_ITEM_SPAWN, FR_POWERUP_SPAWN</span></td><td>Continue gameplay while exploring valid map locations and observe additional item pickups over time.</td><td>Additional bread, Toy Geese and power-ups appear.</td><td><span class="pass">Pass</span></td></tr>
+<tr><td>MT20</td><td><strong>Hidden events</strong><span class="req">UR_HIDDEN_EVENTS, FR_EVENT_TRIGGER, FR_EVENT_COUNT</span></td><td>Approach a hidden-event location and observe the event interaction and counter.</td><td>The event triggers its interaction and the discovery counter updates.</td><td><span class="pass">Pass</span><span class="scope">The group-level result was confirmed; individual event types were not recorded.</span></td></tr>
+<tr><td>MT21</td><td><strong>Wave progression</strong><span class="req">FR_WAVE_PROGRESSION</span></td><td>Continue gameplay and observe the transition from one wave to another.</td><td>New waves spawn and the wave indicator updates.</td><td><span class="pass">Pass</span></td></tr>
+<tr><td>MT22</td><td><strong>Goose navigation</strong><span class="req">FR_GEESE_NAVIGATION, QR_NAVIGATION_RELIABILITY</span></td><td>Position the student so an obstacle separates them from pursuing geese and observe movement.</td><td>Geese navigate around obstacles instead of passing through walls.</td><td><span class="pass">Pass</span></td></tr>
+</tbody></table></div></section>
+<section id="group-C"><h2>Group C — Boss encounter and game completion</h2><div class="tablewrap"><table><caption>10 cases — 10 reported passes</caption><thead><tr><th scope="col">ID</th><th scope="col">Test / Requirements</th><th scope="col">Procedure</th><th scope="col">Expected result</th><th scope="col">Reported result</th></tr></thead><tbody><tr><td>MT23</td><td><strong>Final boss activation</strong><span class="req">FR_BOSS_SPAWN, UR_BOSS</span></td><td>On Beginner difficulty, clear the five regular waves while time and sanity remain.</td><td>The final Boss Goose encounter appears.</td><td><span class="pass">Pass</span></td></tr>
+<tr><td>MT24</td><td><strong>Boss introduction</strong><span class="req">FR_BOSS_INTRODUCTION, FR_PAUSE_STATE</span></td><td>Observe the introduction when the final boss appears; confirm readiness to resume.</td><td>Instructions are displayed and gameplay pauses until confirmation.</td><td><span class="pass">Pass</span></td></tr>
+<tr><td>MT25</td><td><strong>Boss hit feedback</strong><span class="req">FR_BOSS_FEEDBACK, UR_BOSS</span></td><td>Successfully hit the active boss with bread and observe the health and status display.</td><td>Boss health decreases and the HUD updates.</td><td><span class="pass">Pass</span></td></tr>
+<tr><td>MT26</td><td><strong>Non-bread attack</strong><span class="req">UR_BOSS</span></td><td>During an active boss encounter, throw a non-bread projectile at the boss and compare health before and after.</td><td>A non-bread projectile does not reduce boss health.</td><td><span class="pass">Pass</span></td></tr>
+<tr><td>MT27</td><td><strong>Victory</strong><span class="req">UR_WIN, FR_GAME_END</span></td><td>Defeat the final boss before the time limit with sanity remaining.</td><td>The game ends with a victory screen.</td><td><span class="pass">Pass</span></td></tr>
+<tr><td>MT28</td><td><strong>Defeat</strong><span class="req">UR_SURVIVE, FR_GAME_END</span></td><td>In another playthrough, allow time or sanity to run out.</td><td>The game ends with a defeat screen.</td><td><span class="pass">Pass</span><span class="scope">The result was confirmed for the test scenario; the specific loss condition was not recorded.</span></td></tr>
+<tr><td>MT29</td><td><strong>Results presentation</strong><span class="req">FR_SCORE_CALC, FR_ACHIEVEMENTS</span></td><td>Complete a game and inspect the end screen.</td><td>The final score and achievement information are displayed.</td><td><span class="pass">Pass</span></td></tr>
+<tr><td>MT30</td><td><strong>Leaderboard submission</strong><span class="req">FR_LEADERBOARD</span></td><td>Submit a player name and score using the results flow; inspect the leaderboard.</td><td>The submitted name and score appear on the leaderboard.</td><td><span class="pass">Pass</span></td></tr>
+<tr><td>MT31</td><td><strong>Leaderboard persistence</strong><span class="req">FR_LEADERBOARD</span></td><td>Close the executable, launch it again, and open the leaderboard.</td><td>Previously saved scores remain available.</td><td><span class="pass">Pass</span></td></tr>
+<tr><td>MT32</td><td><strong>Leaderboard ranking and filtering</strong><span class="req">FR_LEADERBOARD</span></td><td>Inspect saved scores and change the difficulty filter.</td><td>Displayed scores are ranked correctly and filtered by difficulty.</td><td><span class="pass">Pass</span><span class="scope">The result was confirmed; individual ranking edge cases and the number of entries were not recorded.</span></td></tr>
+</tbody></table></div></section>
+<section><h2>Scope and limitations</h2><p>Tests were completed using the Windows executable and the gameplay scenarios described. These results complement the JUnit suite and JaCoCo reports but do not establish exhaustive requirements coverage. Manual rendering and gameplay compatibility on Ubuntu and macOS were not verified here. The precise power-up and hidden-event variants exercised, the specific loss condition, and leaderboard ranking edge cases were not individually recorded.</p></section>
+<footer>Goose Patrol · Group 9 · Manual software testing evidence for Assessment 2</footer>
+</main>
+</body>
+</html>

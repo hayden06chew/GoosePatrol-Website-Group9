@@ -1,0 +1,619 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GooseManager.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">core</a> &gt; <a href="index.source.html" class="el_package">io.mapjhak.goosepatrol.managers</a> &gt; <span class="el_source">GooseManager.java</span></div><h1>GooseManager.java</h1><pre class="source lang-java linenums">package io.mapjhak.goosepatrol.managers;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.g2d.Animation;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.math.Circle;
+import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.math.Rectangle;
+import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.utils.Array;
+
+import io.mapjhak.goosepatrol.Main;
+import io.mapjhak.goosepatrol.components.GameMap;
+import io.mapjhak.goosepatrol.components.GooseNavigationGrid;
+import io.mapjhak.goosepatrol.components.ItemType;
+import io.mapjhak.goosepatrol.components.SfxMusic;
+import io.mapjhak.goosepatrol.components.Wave;
+import io.mapjhak.goosepatrol.entities.Goose;
+import io.mapjhak.goosepatrol.entities.Item;
+import io.mapjhak.goosepatrol.entities.Student;
+
+/**
+ * GooseManager manages the geese that appear in the game, storing them as an
+ * {@link com.badlogic.gdx.utils.Array} of
+ * {@link io.mapjhak.goosepatrol.entities.Goose}.
+ */
+public class GooseManager {
+    // spawning
+
+    private static final float MIN_SPAWN_DISTANCE = 200.0f; // a goose never appears right next to the student
+    /**
+     * How many times the goose spawning attempts to spawn a goose
+     */
+    private static final int SPAWN_ATTEMPTS = 10;
+
+    /**
+     * What points the geese could spawn in
+     */
+<span class="fc" id="L41">    private static final float[][] LAKE_SPAWN_POINTS = {</span>
+            { 136.0f, 88.0f }, { 168.0f, 56.0f }, { 216.0f, 40.0f },
+            { 728.0f, 104.0f }, { 776.0f, 136.0f }, { 1000.0f, 88.0f }
+    };
+
+    private static final float SPAWN_JITTER = 6.0f;
+    private static final float MIN_GOOSE_GAP = 18.0f; // geese keep at least this much space between each other so they
+                                                      // dont stack on the same spot
+
+<span class="fc" id="L50">    private final Array&lt;Goose&gt; geese = new Array&lt;&gt;();</span>
+    private final Student student;
+    private final Rectangle bounds;
+    private final GameMap gameMap;
+    private GooseNavigationGrid navigationGrid;
+    /**
+     * Assessment 2 extension: map-specific goose spawning points.
+     */
+<span class="fc" id="L58">    private Array&lt;Vector2&gt; mapSpawnPoints = new Array&lt;&gt;();</span>
+
+    /**
+     * Assessment 2 extension. Configures goose spawning points for the selected
+     * map.
+     */
+    public void setMapSpawnPoints(Array&lt;Vector2&gt; spawnPoints) {
+<span class="nc" id="L65">        this.mapSpawnPoints = spawnPoints;</span>
+<span class="nc" id="L66">    }</span>
+
+<span class="fc" id="L68">    private int dispersedCount = 0;</span>
+
+    // Assessment 2 extension: count unique goose distractions.
+<span class="fc" id="L71">    private int distractedCount = 0;</span>
+
+    // reused when picking a spawn point so no new objects each time
+<span class="fc" id="L74">    private final Vector2 candidate = new Vector2();</span>
+<span class="fc" id="L75">    private final Vector2 bestSpawn = new Vector2();</span>
+
+    // goose animation parameters
+    private static final String WALK_ANIM_PATH = &quot;animations/goose/walk.png&quot;;
+    private static final String THROW_ANIM_PATH = &quot;animations/goose/attack.png&quot;;
+
+    private static final int SLICE_SIZE = 25;
+    private static final int SLICES_X = 2;
+    private static final int SLICES_Y = 2;
+
+    private static final float WALK_FRAME_T = 0.1f;
+    private static final float ATTACK_FRAME_T = 0.15f;
+    private static Animation&lt;TextureRegion&gt; walkAnimation;
+    private static Animation&lt;TextureRegion&gt; attackAnimation;
+
+    /**
+     * A list of sound instances that helps the game keep track of which geese
+     * are honking.
+     */
+<span class="fc" id="L94">    private final Array&lt;Long&gt; soundInstanceIDs = new Array&lt;&gt;();</span>
+
+    /**
+     * Creates a new manager
+     *
+     * @param student   the student the geese will target
+     * @param mapbounds the bounds of the map
+     * @param gameMap   the current map
+     */
+<span class="fc" id="L103">    GooseManager(Student student, Rectangle mapbounds, GameMap gameMap) {</span>
+<span class="fc" id="L104">        this.student = student;</span>
+<span class="fc" id="L105">        this.bounds = new Rectangle(mapbounds);</span>
+<span class="fc" id="L106">        this.gameMap = gameMap;</span>
+<span class="fc" id="L107">    }</span>
+
+    // Assessment 2 extension: stopwatch speed modifier.
+<span class="fc" id="L110">    private float gooseSpeedMultiplier = 1.0f;</span>
+
+    public void setGooseSpeedMultiplier(float multiplier) {
+<span class="nc" id="L113">        gooseSpeedMultiplier = multiplier;</span>
+<span class="nc" id="L114">    }</span>
+
+    // Assessment 2 extension: goose repellent radius.
+    private static final float REPELLENT_RADIUS = 120.0f;
+
+    /**
+     * Called once per frame when the game is playing
+     *
+     * @param dt          time since last frame
+     * @param groundItems items on the ground
+     * @return true if the student lost sanity this frame
+     */
+    boolean update(float dt, Array&lt;Item&gt; groundItems) {
+<span class="nc" id="L127">        boolean studentHit = false;</span>
+
+        // going backwards means removing a goose doesn't skip the next one
+        // index loops are used on purpose: libGDX Arrays reuse their iterator so nested
+        // for each loops over them can break
+<span class="nc bnc" id="L132" title="All 2 branches missed.">        for (int i = geese.size - 1; i &gt;= 0; i--) {</span>
+<span class="nc" id="L133">            Goose goose = geese.get(i);</span>
+
+<span class="nc" id="L135">            goose.setSpeedMultiplier(gooseSpeedMultiplier);</span>
+
+<span class="nc" id="L137">            boolean eating = false;</span>
+
+            // Assessment 2 extension: apply active goose repellent.
+<span class="nc bnc" id="L140" title="All 2 branches missed.">            if (student.isRepellentActive()</span>
+<span class="nc bnc" id="L141" title="All 2 branches missed.">                    &amp;&amp; !goose.isHarmless()</span>
+<span class="nc bnc" id="L142" title="All 2 branches missed.">                    &amp;&amp; goose.getCentre().dst2(student.getCentre()) &lt;= REPELLENT_RADIUS * REPELLENT_RADIUS) {</span>
+
+<span class="nc bnc" id="L144" title="All 2 branches missed.">                if (goose.repelFrom(student.getCentre())) {</span>
+<span class="nc" id="L145">                    rewardDistraction(goose);</span>
+                }
+
+            } else {
+<span class="nc" id="L149">                goose.stopRepelling();</span>
+
+<span class="nc bnc" id="L151" title="All 2 branches missed.">                if (groundItems != null) {</span>
+<span class="nc" id="L152">                    eating = reactToItems(goose, groundItems, dt);</span>
+                }
+            }
+<span class="nc bnc" id="L155" title="All 2 branches missed.">            if (!eating) {</span>
+<span class="nc" id="L156">                goose.tick(dt, navigationGrid);</span>
+            }
+
+<span class="nc bnc" id="L159" title="All 4 branches missed.">            if (!goose.isHarmless() &amp;&amp; goose.collidesWith(student)</span>
+<span class="nc bnc" id="L160" title="All 2 branches missed.">                    &amp;&amp; gameMap.hasLineOfSight(goose.getCentre(), student.getCentre())) {</span>
+<span class="nc bnc" id="L161" title="All 2 branches missed.">                if (student.onGooseContact()) {</span>
+<span class="nc" id="L162">                    SfxMusic.studentHit.play(0.5f * SfxMusic.getSfxVolume());</span>
+<span class="nc" id="L163">                    studentHit = true;</span>
+<span class="nc" id="L164">                    goose.attack();</span>
+                }
+            }
+
+<span class="nc bnc" id="L168" title="All 2 branches missed.">            if (goose.isDispersed()) {</span>
+<span class="nc" id="L169">                geese.removeIndex(i);</span>
+<span class="nc" id="L170">                removeSound(i);</span>
+<span class="nc" id="L171">                dispersedCount++;</span>
+            }
+        }
+
+        // Update the whole flock once per frame.
+<span class="nc" id="L176">        updateAnimations();</span>
+<span class="nc" id="L177">        maintainGooseGap();</span>
+<span class="nc" id="L178">        updateSounds();</span>
+
+<span class="nc" id="L180">        return studentHit;</span>
+    }
+
+    /**
+     * Scares all geese within a radius away from a point
+     *
+     * @param point
+     * @param radius
+     */
+    void scareAt(Vector2 point, float radius) {
+<span class="nc bnc" id="L190" title="All 2 branches missed.">        for (int i = 0; i &lt; geese.size; i++) {</span>
+<span class="nc" id="L191">            Goose goose = geese.get(i);</span>
+<span class="nc bnc" id="L192" title="All 2 branches missed.">            if (goose.getCentre().dst2(point) &lt;= radius * radius) {</span>
+<span class="nc bnc" id="L193" title="All 2 branches missed.">                if (goose.scareFrom(point)) {</span>
+<span class="nc" id="L194">                    rewardDistraction(goose);</span>
+                }
+            }
+        }
+<span class="nc" id="L198">    }</span>
+
+    /**
+     * Drwas all geese
+     *
+     * @param batch to draw on
+     */
+    void draw(SpriteBatch batch) {
+<span class="nc bnc" id="L206" title="All 2 branches missed.">        for (int i = 0; i &lt; geese.size; i++) {</span>
+<span class="nc" id="L207">            geese.get(i).draw(batch);</span>
+        }
+<span class="nc" id="L209">    }</span>
+
+    Array&lt;Goose&gt; getGeese() {
+<span class="nc" id="L212">        return geese;</span>
+    }
+
+    // how many geese were fed until full and walked away
+    int getDispersedCount() {
+<span class="nc" id="L217">        return dispersedCount;</span>
+    }
+
+    /**
+     * Assessment 2 extension: rewards each distracted goose only once.
+     */
+    private void rewardDistraction(Goose goose) {
+<span class="nc bnc" id="L224" title="All 2 branches missed.">        if (goose.claimDistractionReward()) {</span>
+<span class="nc" id="L225">            distractedCount++;</span>
+        }
+<span class="nc" id="L227">    }</span>
+
+    public int getDistractedCount() {
+<span class="nc" id="L230">        return distractedCount;</span>
+    }
+
+    /**
+     * Based on wave, spawn the appropriate amount of geese
+     *
+     * @param wave
+     */
+    void spawnWave(Wave wave) {
+<span class="nc bnc" id="L239" title="All 2 branches missed.">        for (int i = 0; i &lt; wave.gooseCount; i++) {</span>
+<span class="nc" id="L240">            spawnGoose();</span>
+        }
+<span class="nc" id="L242">    }</span>
+
+    /**
+     * Assessment 2 extension. Spawns a wave containing a difficulty-based
+     * number of geese.
+     */
+    void spawnWave(int gooseCount) {
+<span class="nc bnc" id="L249" title="All 2 branches missed.">        for (int i = 0; i &lt; gooseCount; i++) {</span>
+<span class="nc" id="L250">            spawnGoose();</span>
+        }
+<span class="nc" id="L252">    }</span>
+
+    boolean isClear() {
+<span class="nc bnc" id="L255" title="All 2 branches missed.">        return geese.size == 0;</span>
+    }
+
+    /**
+     * Removes all geese from game
+     */
+    void clearGeese() {
+<span class="nc" id="L262">        geese.clear();</span>
+<span class="nc" id="L263">        stopSounds();</span>
+<span class="nc" id="L264">    }</span>
+
+    // Private Helpers
+
+    /**
+     * Maintains a certain distance between each goose
+     */
+    private void maintainGooseGap() {
+<span class="nc bnc" id="L272" title="All 2 branches missed.">        for (int i = 0; i &lt; geese.size; i++) {</span>
+<span class="nc bnc" id="L273" title="All 2 branches missed.">            for (int j = i + 1; j &lt; geese.size; j++) {</span>
+<span class="nc" id="L274">                Goose goose = geese.get(i);</span>
+<span class="nc" id="L275">                Goose other = geese.get(j);</span>
+
+<span class="nc" id="L277">                Vector2 push = goose.getCentre().cpy().sub(other.getCentre());</span>
+<span class="nc" id="L278">                float dist = push.len();</span>
+
+<span class="nc bnc" id="L280" title="All 4 branches missed.">                if (dist &gt;= MIN_GOOSE_GAP || dist == 0.0f) {</span>
+<span class="nc" id="L281">                    continue;</span>
+                }
+
+                // each goose is pushed away by half of the overlap
+<span class="nc" id="L285">                push.setLength((MIN_GOOSE_GAP - dist) * 0.5f);</span>
+
+<span class="nc" id="L287">                float gooseX = goose.getCentre().x;</span>
+<span class="nc" id="L288">                float gooseY = goose.getCentre().y;</span>
+<span class="nc" id="L289">                float otherX = other.getCentre().x;</span>
+<span class="nc" id="L290">                float otherY = other.getCentre().y;</span>
+
+<span class="nc" id="L292">                goose.moveCentre(push);</span>
+<span class="nc" id="L293">                goose.checkMove(navigationGrid, gooseX, gooseY);</span>
+
+<span class="nc" id="L295">                other.moveCentre(push.scl(-1f));</span>
+<span class="nc" id="L296">                other.checkMove(navigationGrid, otherX, otherY);</span>
+            }
+
+        }
+
+<span class="nc" id="L301">    }</span>
+
+    /**
+     * Makes a goose react to the ground items
+     *
+     * @param goose       to react
+     * @param groundItems for the goose to reach to
+     * @param dt          time since last frame
+     * @return tryToEat(goose, groundItems, dt);
+     */
+    private boolean reactToItems(
+            Goose goose, Array&lt;Item&gt; groundItems, float dt) {
+<span class="nc" id="L313">        Item scary = findNearestInRange(goose, groundItems, true);</span>
+
+<span class="nc bnc" id="L315" title="All 2 branches missed.">        if (scary != null) {</span>
+<span class="nc bnc" id="L316" title="All 4 branches missed.">            if (goose.scareFrom(scary.getCentre()) &amp;&amp; scary.active) {</span>
+<span class="nc" id="L317">                rewardDistraction(goose);</span>
+            }
+        } else {
+<span class="nc" id="L320">            Item food = findNearestInRange(goose, groundItems, false);</span>
+
+<span class="nc bnc" id="L322" title="All 2 branches missed.">            if (food != null) {</span>
+<span class="nc bnc" id="L323" title="All 4 branches missed.">                if (goose.distractTo(food.getCentre())</span>
+                        &amp;&amp; food.active
+<span class="nc bnc" id="L325" title="All 2 branches missed.">                        &amp;&amp; !isFood(food)) {</span>
+<span class="nc" id="L326">                    rewardDistraction(goose);</span>
+                }
+
+            } else {
+                // Assessment 2 extension: stop following expired items.
+<span class="nc" id="L331">                goose.forgetFood();</span>
+            }
+        }
+
+<span class="nc" id="L335">        return tryToEat(goose, groundItems, dt);</span>
+    }
+
+    /**
+     * Find either an attracting item within range or a scaring item within
+     * range
+     *
+     * @param goose the goose to find an item for
+     * @param items the list of items on the ground
+     * @param scary whether the item is scary or not
+     * @return the item, if found, null otherwise
+     */
+    private Item findNearestInRange(Goose goose, Array&lt;Item&gt; items, boolean scary) {
+<span class="nc" id="L348">        Item nearest = null;</span>
+<span class="nc" id="L349">        float nearestDist2 = Float.MAX_VALUE;</span>
+
+<span class="nc bnc" id="L351" title="All 2 branches missed.">        for (int i = 0; i &lt; items.size; i++) {</span>
+<span class="nc" id="L352">            Item item = items.get(i);</span>
+<span class="nc bnc" id="L353" title="All 2 branches missed.">            if (!item.active) {</span>
+<span class="nc" id="L354">                continue; // this item doesn't affect geese in this way</span>
+            }
+
+<span class="nc bnc" id="L357" title="All 2 branches missed.">            float radius = scary ? item.data.gooseScareRadius : item.data.gooseAttractionRadius;</span>
+<span class="nc bnc" id="L358" title="All 2 branches missed.">            if (radius &lt;= 0.0f) {</span>
+<span class="nc" id="L359">                continue;</span>
+            }
+
+            // squared distances avoid a square root for every check
+<span class="nc" id="L363">            float dist2 = goose.getCentre().dst2(item.getCentre());</span>
+            // A detour around a building can take us outside the attraction radius.
+<span class="nc bnc" id="L365" title="All 4 branches missed.">            if (!scary &amp;&amp; goose.isFollowing(item.getCentre())) {</span>
+<span class="nc" id="L366">                return item;</span>
+            }
+<span class="nc bnc" id="L368" title="All 4 branches missed.">            if (dist2 &lt;= radius * radius &amp;&amp; dist2 &lt; nearestDist2) {</span>
+<span class="nc" id="L369">                nearest = item;</span>
+<span class="nc" id="L370">                nearestDist2 = dist2;</span>
+            }
+        }
+<span class="nc" id="L373">        return nearest;</span>
+    }
+
+    /**
+     * Tries for a given goose to eat the food
+     *
+     * @param goose
+     * @param groundItems the list of items on the floor
+     * @param dt          time since last frame
+     * @return true if the goose is currently eating
+     */
+    private boolean tryToEat(Goose goose, Array&lt;Item&gt; groundItems, float dt) {
+<span class="nc bnc" id="L385" title="All 2 branches missed.">        if (!goose.wantsFood()) {</span>
+<span class="nc" id="L386">            return false;</span>
+        }
+<span class="nc bnc" id="L388" title="All 2 branches missed.">        for (int i = 0; i &lt; groundItems.size; i++) {</span>
+<span class="nc" id="L389">            Item item = groundItems.get(i);</span>
+<span class="nc bnc" id="L390" title="All 4 branches missed.">            if (!isFood(item) || !goose.collidesWith(item)</span>
+<span class="nc bnc" id="L391" title="All 2 branches missed.">                    || !gameMap.hasLineOfSight(goose.getCentre(), item.getCentre())) {</span>
+<span class="nc" id="L392">                continue;</span>
+            }
+
+            // eat() says yes once the goose has finished the food
+<span class="nc bnc" id="L396" title="All 2 branches missed.">            if (goose.eat(dt)) {</span>
+                // the other geese stood at this food get fed too, feed() ignores the ones that
+                // dont want it
+                // we can remove this if u dont wanna have this feature i just thought it would
+                // make the game wayy
+                // more easier cuz rn it is super hard to get em out
+<span class="nc bnc" id="L402" title="All 2 branches missed.">                for (int j = 0; j &lt; geese.size; j++) {</span>
+<span class="nc bnc" id="L403" title="All 2 branches missed.">                    if (geese.get(j).collidesWith(item)</span>
+<span class="nc bnc" id="L404" title="All 2 branches missed.">                            &amp;&amp; gameMap.hasLineOfSight(geese.get(j).getCentre(), item.getCentre())) {</span>
+<span class="nc" id="L405">                        geese.get(j).feed();</span>
+                    }
+                }
+<span class="nc" id="L408">                groundItems.removeIndex(i); // geese that were walking to this food lose their target and look for</span>
+                                            // nearest food again
+<span class="nc" id="L410">                forgetFoodForAll();</span>
+            }
+<span class="nc" id="L412">            return true;</span>
+        }
+<span class="nc" id="L414">        return false;</span>
+    }
+
+    // Assessment 2 extension: distinguish food from decoy items.
+    private boolean isFood(Item item) {
+<span class="nc bnc" id="L419" title="All 4 branches missed.">        return item.active</span>
+                &amp;&amp; item.data.type == ItemType.SLICE_OF_BREAD;
+    }
+
+    /**
+     * Makes all geese forget their food
+     */
+    private void forgetFoodForAll() {
+<span class="nc bnc" id="L427" title="All 2 branches missed.">        for (int i = 0; i &lt; geese.size; i++) {</span>
+<span class="nc" id="L428">            geese.get(i).forgetFood();</span>
+        }
+<span class="nc" id="L430">    }</span>
+
+    private void spawnGoose() {
+        // delay loading textures so wave tests can use a test double without graphics
+<span class="nc" id="L434">        loadTextures();</span>
+<span class="nc" id="L435">        float bestDist2 = -1.0f;</span>
+<span class="nc" id="L436">        float minDist2 = MIN_SPAWN_DISTANCE * MIN_SPAWN_DISTANCE;</span>
+<span class="nc" id="L437">        TextureRegion frame = walkAnimation.getKeyFrame(0f);</span>
+<span class="nc" id="L438">        Circle spot = new Circle(0, 0, Goose.hitboxRadius(frame));</span>
+
+<span class="nc bnc" id="L440" title="All 2 branches missed.">        for (int attempt = 0; attempt &lt; SPAWN_ATTEMPTS; attempt++) {</span>
+<span class="nc" id="L441">            randomLakePoint(candidate);</span>
+            // A small random offset can put the goose inside a wall.
+<span class="nc" id="L443">            spot.setPosition(candidate);</span>
+<span class="nc bnc" id="L444" title="All 2 branches missed.">            if (!gameMap.isValidPosition(spot)) {</span>
+<span class="nc" id="L445">                continue;</span>
+            }
+<span class="nc" id="L447">            float dist2 = candidate.dst2(student.getCentre());</span>
+<span class="nc bnc" id="L448" title="All 2 branches missed.">            if (dist2 &gt; bestDist2) {</span>
+<span class="nc" id="L449">                bestSpawn.set(candidate);</span>
+<span class="nc" id="L450">                bestDist2 = dist2;</span>
+            }
+<span class="nc bnc" id="L452" title="All 2 branches missed.">            if (dist2 &gt;= minDist2) {</span>
+<span class="nc" id="L453">                break;</span>
+            }
+        }
+
+<span class="nc bnc" id="L457" title="All 2 branches missed.">        if (navigationGrid == null) {</span>
+<span class="nc" id="L458">            navigationGrid = new GooseNavigationGrid(gameMap, spot.radius);</span>
+        }
+<span class="nc bnc" id="L460" title="All 2 branches missed.">        if (bestDist2 &lt; 0) {</span>
+            // A custom map might have no safe lake spawns.
+<span class="nc" id="L462">            navigationGrid.findFarthestSpawn(student.getCentre(), bestSpawn);</span>
+        }
+<span class="nc" id="L464">        Goose goose = new Goose(frame, bestSpawn, student);</span>
+<span class="nc" id="L465">        geese.add(goose);</span>
+
+        // add a sound instance for the spawned goose and set it to loop.
+<span class="nc" id="L468">        long gooseSoundInstance = SfxMusic.honk.play(0.2f * SfxMusic.getSfxVolume());</span>
+<span class="nc" id="L469">        soundInstanceIDs.add(gooseSoundInstance);</span>
+<span class="nc" id="L470">        SfxMusic.honk.setPitch(gooseSoundInstance, MathUtils.random(0.8f, 1.2f));</span>
+<span class="nc" id="L471">        SfxMusic.honk.setLooping(gooseSoundInstance, true);</span>
+<span class="nc" id="L472">    }</span>
+
+    /**
+     * updates sounds for each goose
+     */
+    public void updateSounds() {
+<span class="nc" id="L478">        float sfxVolume = SfxMusic.getSfxVolume();</span>
+
+<span class="nc bnc" id="L480" title="All 2 branches missed.">        for (int i = 0; i &lt; geese.size; i++) {</span>
+<span class="nc" id="L481">            float gooseDist = geese.get(i).getCentre().dst(student.getCentre());</span>
+<span class="nc" id="L482">            float distanceVolume = MathUtils.clamp(5.0f / Math.max(gooseDist, 0.1f), 0.0f, 1.0f);</span>
+
+<span class="nc" id="L484">            SfxMusic.honk.setVolume(soundInstanceIDs.get(i), distanceVolume * sfxVolume);</span>
+        }
+<span class="nc" id="L486">    }</span>
+
+    /**
+     * Stops all goose sounds
+     */
+    public void stopSounds() {
+<span class="nc bnc" id="L492" title="All 2 branches missed.">        for (int i = 0; i &lt; soundInstanceIDs.size; i++) {</span>
+<span class="nc" id="L493">            SfxMusic.honk.stop(soundInstanceIDs.get(i));</span>
+        }
+<span class="nc" id="L495">        soundInstanceIDs.clear();</span>
+<span class="nc" id="L496">    }</span>
+
+    /**
+     * Removes a specific sound at index
+     *
+     * @param index to remove
+     */
+    private void removeSound(int index) {
+<span class="nc" id="L504">        SfxMusic.honk.stop(soundInstanceIDs.get(index));</span>
+<span class="nc" id="L505">        soundInstanceIDs.removeIndex(index);</span>
+<span class="nc" id="L506">    }</span>
+
+    /**
+     * Pause all goose sounds
+     */
+    public void pauseSounds() {
+<span class="nc bnc" id="L512" title="All 2 branches missed.">        for (long soundID : soundInstanceIDs) {</span>
+<span class="nc" id="L513">            SfxMusic.honk.pause(soundID);</span>
+<span class="nc" id="L514">        }</span>
+<span class="nc" id="L515">    }</span>
+
+    /**
+     * Resume all goose sounds
+     */
+    public void resumeSounds() {
+<span class="nc" id="L521">        updateSounds();</span>
+<span class="nc bnc" id="L522" title="All 2 branches missed.">        for (long soundID : soundInstanceIDs) {</span>
+<span class="nc" id="L523">            SfxMusic.honk.resume(soundID);</span>
+<span class="nc" id="L524">        }</span>
+<span class="nc" id="L525">    }</span>
+
+    /**
+     * Updates all texture regions to animate the geese
+     */
+    public void updateAnimations() {
+<span class="nc bnc" id="L531" title="All 2 branches missed.">        for (Goose goose : geese) {</span>
+<span class="nc bnc" id="L532" title="All 2 branches missed.">            if (goose.attackTimer &gt; ATTACK_FRAME_T * SLICES_X * SLICES_Y) {</span>
+<span class="nc" id="L533">                goose.getSprite().setRegion(</span>
+<span class="nc" id="L534">                        walkAnimation.getKeyFrame(goose.walkTimer, true));</span>
+            } else {
+<span class="nc" id="L536">                goose.getSprite().setRegion(</span>
+<span class="nc" id="L537">                        attackAnimation.getKeyFrame(goose.attackTimer, false));</span>
+            }
+<span class="nc" id="L539">        }</span>
+<span class="nc" id="L540">    }</span>
+
+    private void randomLakePoint(Vector2 out) {
+
+        // Assessment 2 extension: use map-specific spawn points.
+<span class="nc bnc" id="L545" title="All 2 branches missed.">        if (mapSpawnPoints.size &gt; 0) {</span>
+<span class="nc" id="L546">            int index = MathUtils.random(mapSpawnPoints.size - 1);</span>
+<span class="nc" id="L547">            out.set(mapSpawnPoints.get(index));</span>
+<span class="nc" id="L548">        } else {</span>
+<span class="nc" id="L549">            int index = MathUtils.random(LAKE_SPAWN_POINTS.length - 1);</span>
+<span class="nc" id="L550">            out.set(LAKE_SPAWN_POINTS[index][0], LAKE_SPAWN_POINTS[index][1]);</span>
+        }
+
+<span class="nc" id="L553">        out.add(MathUtils.random(-SPAWN_JITTER, SPAWN_JITTER),</span>
+<span class="nc" id="L554">                MathUtils.random(-SPAWN_JITTER, SPAWN_JITTER));</span>
+
+        // Try an edge if the random offset took us outside the map.
+<span class="nc bnc" id="L557" title="All 2 branches missed.">        if (!bounds.contains(out)) {</span>
+<span class="nc" id="L558">            randomEdgePoint(out);</span>
+        }
+<span class="nc" id="L560">    }</span>
+
+    /**
+     * Puts a random edge from the map into out
+     *
+     * @param out the Vector to put the value into
+     */
+    private void randomEdgePoint(Vector2 out) {
+<span class="nc" id="L568">        float left = bounds.x;</span>
+<span class="nc" id="L569">        float right = bounds.x + bounds.width;</span>
+<span class="nc" id="L570">        float bottom = bounds.y;</span>
+<span class="nc" id="L571">        float top = bounds.y + bounds.height;</span>
+
+<span class="nc bnc" id="L573" title="All 4 branches missed.">        switch (MathUtils.random(3)) {</span>
+            case 0:
+<span class="nc" id="L575">                out.set(MathUtils.random(left, right), bottom);</span>
+<span class="nc" id="L576">                break;</span>
+            case 1:
+<span class="nc" id="L578">                out.set(MathUtils.random(left, right), top);</span>
+<span class="nc" id="L579">                break;</span>
+            case 2:
+<span class="nc" id="L581">                out.set(left, MathUtils.random(bottom, top));</span>
+<span class="nc" id="L582">                break;</span>
+            default:
+<span class="nc" id="L584">                out.set(right, MathUtils.random(bottom, top));</span>
+                break;
+        }
+<span class="nc" id="L587">    }</span>
+
+    /**
+     * Loads the texture regions for the geese animations
+     */
+    private static void loadTextures() {
+<span class="nc bnc" id="L593" title="All 2 branches missed.">        if (walkAnimation != null) {</span>
+<span class="nc" id="L594">            return;</span>
+        }
+        // load sheet textures
+<span class="nc" id="L597">        Texture walkSheet = Main.keepUntilExit(new Texture(Gdx.files.internal(WALK_ANIM_PATH)));</span>
+<span class="nc" id="L598">        Texture attackSheet = Main.keepUntilExit(new Texture(Gdx.files.internal(THROW_ANIM_PATH)));</span>
+
+        // split sheet into slices
+<span class="nc" id="L601">        TextureRegion[][] walkSlices = TextureRegion.split(walkSheet, SLICE_SIZE, SLICE_SIZE);</span>
+<span class="nc" id="L602">        TextureRegion[][] attackSlices = TextureRegion.split(attackSheet, SLICE_SIZE, SLICE_SIZE);</span>
+
+        // flatten two-dimensional slice arrays into one-dimensional frame arrays
+<span class="nc" id="L605">        TextureRegion[] walkFrames = new TextureRegion[SLICES_X * SLICES_Y];</span>
+<span class="nc" id="L606">        TextureRegion[] attackFrames = new TextureRegion[SLICES_X * SLICES_Y];</span>
+
+<span class="nc bnc" id="L608" title="All 2 branches missed.">        for (int i = 0; i &lt; SLICES_X * SLICES_Y; i++) {</span>
+            // the goose sheets are read column by column, not row by row like student
+<span class="nc" id="L610">            walkFrames[i] = walkSlices[i % SLICES_X][i / SLICES_X];</span>
+<span class="nc" id="L611">            attackFrames[i] = attackSlices[i % SLICES_X][i / SLICES_X];</span>
+        }
+
+        // create animations
+<span class="nc" id="L615">        walkAnimation = new Animation&lt;TextureRegion&gt;(WALK_FRAME_T, walkFrames);</span>
+<span class="nc" id="L616">        attackAnimation = new Animation&lt;TextureRegion&gt;(ATTACK_FRAME_T, attackFrames);</span>
+<span class="nc" id="L617">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

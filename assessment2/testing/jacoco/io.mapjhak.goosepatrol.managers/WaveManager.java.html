@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>WaveManager.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">core</a> &gt; <a href="index.source.html" class="el_package">io.mapjhak.goosepatrol.managers</a> &gt; <span class="el_source">WaveManager.java</span></div><h1>WaveManager.java</h1><pre class="source lang-java linenums">package io.mapjhak.goosepatrol.managers;
+
+import io.mapjhak.goosepatrol.components.Difficulty;
+import io.mapjhak.goosepatrol.components.Wave;
+
+/**
+ * WaveManager controls the waves mechanic of the game, handling timings and the
+ * placement of geese for each wave.
+ */
+public class WaveManager {
+
+    /**
+     * Length of each wave
+     */
+    private static final float WAVE_DURATION = 60f;
+
+    private GooseManager gooseManager;
+<span class="fc" id="L18">    private Wave[] waves = Wave.values();</span>
+    /**
+     * Assessment 2 extension: optional difficulty configuration.
+     */
+    private Difficulty difficulty;
+<span class="fc" id="L23">    private int currentWave = -1;</span>
+<span class="fc" id="L24">    private float timePassed = 0f;</span>
+<span class="fc" id="L25">    private boolean gameFinished = false;</span>
+
+    /**
+     * The length of the countdown
+     */
+    private static final float COMPLETED_COUNTDOWN = 5f;
+    /**
+     * How long the &quot;Incoming!&quot; text is visible for
+     */
+    private static final float INCOMING_DURATION = 3f;
+
+<span class="fc" id="L36">    private boolean waveCleared = false;</span>
+<span class="fc" id="L37">    private String message = &quot;&quot;;</span>
+<span class="fc" id="L38">    private float messageTimer = 0f;</span>
+<span class="fc" id="L39">    private boolean showCountdown = false;</span>
+
+<span class="fc" id="L41">    public WaveManager(GooseManager gooseManager) {</span>
+<span class="fc" id="L42">        this.gooseManager = gooseManager;</span>
+<span class="fc" id="L43">    }</span>
+
+    /**
+     * Assessment 2 extension: configures wave difficulty.
+     */
+    public void setDifficulty(Difficulty difficulty) {
+<span class="fc" id="L49">        this.difficulty = difficulty;</span>
+<span class="fc" id="L50">    }</span>
+
+    /**
+     * Assessment 2 extension. Spawns geese based on the selected difficulty.
+     * Uses the original wave configuration by default.
+     */
+    private void spawnCurrentWave() {
+<span class="fc bfc" id="L57" title="All 2 branches covered.">        if (difficulty == null) {</span>
+<span class="fc" id="L58">            gooseManager.spawnWave(waves[currentWave]);</span>
+        } else {
+<span class="fc" id="L60">            gooseManager.spawnWave(</span>
+<span class="fc" id="L61">                    difficulty.getWaveSize(getWaveNumber()));</span>
+        }
+<span class="fc" id="L63">    }</span>
+
+    /**
+     * Starts the current wave
+     */
+    public void start() {
+<span class="fc bfc" id="L69" title="All 2 branches covered.">        if (currentWave != -1) {</span>
+<span class="fc" id="L70">            return;</span>
+        }
+
+<span class="fc" id="L73">        currentWave = 0;</span>
+        if (DebugManager.debugMode) {
+            System.out.println(&quot;Current wave: &quot; + getWaveNumber());
+        }
+        // Assessment 2 extension: spawn using difficulty settings.
+<span class="fc" id="L78">        spawnCurrentWave();</span>
+<span class="fc" id="L79">    }</span>
+
+    /**
+     * Updates the wave managemer's state
+     *
+     * @param dt time since last frame
+     */
+    public void update(float dt) {
+        // if the game hasny started or is already finished do nothing
+<span class="fc bfc" id="L88" title="All 4 branches covered.">        if (currentWave == -1 || gameFinished) {</span>
+<span class="fc" id="L89">            return;</span>
+        }
+
+<span class="fc" id="L92">        timePassed += dt;</span>
+<span class="fc" id="L93">        messageTimer -= dt;</span>
+
+        // all geese gone before the next wave is due
+<span class="fc bfc" id="L96" title="All 4 branches covered.">        if (!waveCleared &amp;&amp; gooseManager.isClear()) {</span>
+            // cap @ 5
+<span class="fc bfc" id="L98" title="All 2 branches covered.">            if (currentWave == waves.length - 1) {</span>
+<span class="fc" id="L99">                gameFinished = true;</span>
+<span class="fc" id="L100">                return;</span>
+            }
+
+<span class="fc" id="L103">            waveCleared = true;</span>
+<span class="fc" id="L104">            message = &quot;Wave &quot; + getWaveNumber() + &quot; Completed!&quot;;</span>
+<span class="fc" id="L105">            messageTimer = Math.min(COMPLETED_COUNTDOWN, WAVE_DURATION - timePassed);</span>
+<span class="fc" id="L106">            showCountdown = true;</span>
+        }
+
+        // next wave only ever starts on schedule, cleared or not
+<span class="fc bfc" id="L110" title="All 4 branches covered.">        boolean countdownOver = waveCleared &amp;&amp; messageTimer &lt;= 0f;</span>
+<span class="fc bfc" id="L111" title="All 4 branches covered.">        if (timePassed &lt; WAVE_DURATION &amp;&amp; !countdownOver) {</span>
+<span class="fc" id="L112">            return;</span>
+        }
+
+        // cap @ 5
+<span class="fc bfc" id="L116" title="All 2 branches covered.">        if (currentWave == waves.length - 1) {</span>
+<span class="fc" id="L117">            return;</span>
+        }
+
+        // go to next wave
+<span class="fc" id="L121">        currentWave++;</span>
+<span class="fc" id="L122">        timePassed = 0.f;</span>
+<span class="fc" id="L123">        waveCleared = false;</span>
+<span class="fc" id="L124">        message = &quot;Wave &quot; + getWaveNumber() + &quot; Incoming!&quot;;</span>
+<span class="fc" id="L125">        messageTimer = INCOMING_DURATION;</span>
+<span class="fc" id="L126">        showCountdown = false;</span>
+        if (DebugManager.debugMode) {
+            System.out.println(&quot;Current wave: &quot; + getWaveNumber()); // debug
+
+        }
+        // Assessment 2 extension: spawn using difficulty settings.
+<span class="fc" id="L132">        spawnCurrentWave();</span>
+<span class="fc" id="L133">    }</span>
+
+    /**
+     * @return the appropriate wave message (or empty string if there shouldn't
+     *         be anything)
+     */
+    public String getMessage() {
+<span class="nc bnc" id="L140" title="All 2 branches missed.">        if (messageTimer &lt;= 0f) {</span>
+<span class="nc" id="L141">            return &quot;&quot;;</span>
+        }
+
+<span class="nc bnc" id="L144" title="All 2 branches missed.">        if (showCountdown) {</span>
+<span class="nc" id="L145">            return message + &quot; &quot; + (int) Math.ceil(messageTimer);</span>
+        }
+
+<span class="nc" id="L148">        return message;</span>
+    }
+
+    /**
+     * @return the wave number (currentWave + 1)
+     */
+    public int getWaveNumber() {
+<span class="fc" id="L155">        return currentWave + 1;</span>
+    }
+
+    public float getRemainingTime() {
+        // stop it going negative
+<span class="nc bnc" id="L160" title="All 2 branches missed.">        if (WAVE_DURATION - timePassed &lt; 0) {</span>
+<span class="nc" id="L161">            return 0f;</span>
+        }
+
+<span class="nc" id="L164">        return WAVE_DURATION - timePassed;</span>
+    }
+
+    /**
+     * Assessment 2 extension: checks whether all waves have been spawned.
+     */
+    public boolean hasSpawnedAllWaves() {
+<span class="pc bpc" id="L171" title="1 of 2 branches missed.">        return currentWave == waves.length - 1;</span>
+    }
+
+    public boolean isFinished() {
+<span class="fc" id="L175">        return gameFinished;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

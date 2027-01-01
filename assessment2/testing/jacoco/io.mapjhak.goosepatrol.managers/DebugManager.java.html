@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DebugManager.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">core</a> &gt; <a href="index.source.html" class="el_package">io.mapjhak.goosepatrol.managers</a> &gt; <span class="el_source">DebugManager.java</span></div><h1>DebugManager.java</h1><pre class="source lang-java linenums">package io.mapjhak.goosepatrol.managers;
+
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer.ShapeType;
+import com.badlogic.gdx.math.Circle;
+import com.badlogic.gdx.math.Rectangle;
+import com.badlogic.gdx.utils.Array;
+
+import io.mapjhak.goosepatrol.Main;
+import io.mapjhak.goosepatrol.components.HiddenEvent;
+import io.mapjhak.goosepatrol.entities.Goose;
+
+/**
+ * Provides development-only diagnostic tools for visualising entity collisions,
+ * hidden event regions and map boundaries.
+ *
+ * Also provides frame-time monitoring to assist performance investigation
+ * during development.
+ *
+ * Debug mode is disabled in the current game configuration. Supports
+ * QR_PERFORMANCE and QR_MAINTAINABILITY.
+ */
+<span class="nc" id="L24">public class DebugManager {</span>
+
+    /**
+     * If true, debug mode is enabled.
+     */
+    public static final boolean debugMode = false;
+
+    /**
+     * Controls gameplay speed in debug mode
+     */
+    public static final float speedFactor = 1.0f;
+
+    /**
+     * Controls if there is a geese removal key within debug mode
+     */
+    public static final boolean geeseRemoveKeyEnabled = false;
+
+    // Assessment 2: Register the shared debug renderer for
+    // disposal when the application closes.
+<span class="nc" id="L43">    private static final ShapeRenderer renderer = Main.keepUntilExit(new ShapeRenderer());</span>
+
+    /**
+     * Used to keep track of the last ten frame times
+     */
+<span class="nc" id="L48">    private static final float[] dt_queue = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};</span>
+
+    /**
+     * @return the largest frame time out of the values in the queue
+     */
+    private static final float dt_queue_max() {
+<span class="nc" id="L54">        float dt_max = -1.0f;</span>
+<span class="nc bnc" id="L55" title="All 2 branches missed.">        for (float dt : dt_queue) {</span>
+<span class="nc bnc" id="L56" title="All 2 branches missed.">            if (dt_max &lt; dt) {</span>
+<span class="nc" id="L57">                dt_max = dt;</span>
+            }
+        }
+
+<span class="nc" id="L61">        return dt_max;</span>
+    }
+
+    /**
+     * @return the average frame time out of the values in the queue
+     */
+    private static final float dt_queue_avg() {
+<span class="nc" id="L68">        float dt_avg = 0.0f;</span>
+<span class="nc bnc" id="L69" title="All 2 branches missed.">        for (float dt : dt_queue) {</span>
+<span class="nc" id="L70">            dt_avg += dt * 0.1f;</span>
+        }
+
+<span class="nc" id="L73">        return dt_avg;</span>
+    }
+
+    /**
+     * Draws four circles around one {@link com.badlogic.gdx.math.Circle} using
+     * the {@link com.badlogic.gdx.graphics.glutils.ShapeRenderer}. This makes
+     * the lines a little bit easier to see.
+     *
+     * @param circle the circle to draw
+     */
+    private static final void drawCircle(Circle circle) {
+<span class="nc bnc" id="L84" title="All 2 branches missed.">        for (int i = 0; i &lt; 4; i++) {</span>
+<span class="nc" id="L85">            int x = i % 2;</span>
+<span class="nc" id="L86">            int y = i / 2;</span>
+<span class="nc" id="L87">            renderer.ellipse(</span>
+                    circle.x - circle.radius + x / 2.6f,
+                    circle.y - circle.radius + y / 2.6f,
+                    circle.radius * 2,
+                    circle.radius * 2,
+                    16);
+        }
+<span class="nc" id="L94">    }</span>
+
+    /**
+     * Draws four rectangles around one {@link com.badlogic.gdx.math.Rectangle}
+     * using the {@link com.badlogic.gdx.graphics.glutils.ShapeRenderer}. This
+     * makes the lines a little bit easier to see.
+     *
+     * @param rectangle
+     */
+    private static final void drawRect(Rectangle rectangle) {
+<span class="nc bnc" id="L104" title="All 2 branches missed.">        for (int i = 0; i &lt; 4; i++) {</span>
+<span class="nc" id="L105">            int x = i % 2;</span>
+<span class="nc" id="L106">            int y = i / 2;</span>
+<span class="nc" id="L107">            renderer.rect(rectangle.x + x / 2.0f, rectangle.y + y / 2.0f, rectangle.width, rectangle.height);</span>
+        }
+
+<span class="nc" id="L110">    }</span>
+
+    /**
+     * Adds the most recent frame time to the frame queue
+     *
+     * @param dt frame time to add
+     */
+    public static final void enqueue_dt(float dt) {
+<span class="nc bnc" id="L118" title="All 2 branches missed.">        for (int i = 0; i &lt; dt_queue.length - 1; i++) {</span>
+<span class="nc" id="L119">            dt_queue[i + 1] = dt_queue[i];</span>
+        }
+
+<span class="nc" id="L122">        dt_queue[0] = dt;</span>
+<span class="nc" id="L123">    }</span>
+
+    /**
+     * Renders collision geometry for geese, the student, hidden event regions
+     * and map obstacles.
+     *
+     * Outputs frame-performance estimates for development diagnostics.
+     *
+     * @param game Active gameplay session.
+     * @param hiddenEventManager Manager containing hidden events.
+     * @param gameWalls Map collision rectangles.
+     */
+    public static final void tick(
+            GameManager game,
+            HiddenEventManager hiddenEventManager,
+            Array&lt;Rectangle&gt; gameWalls) {
+<span class="nc" id="L139">        renderer.begin(ShapeType.Line);</span>
+<span class="nc" id="L140">        renderer.setProjectionMatrix(game.viewport.getCamera().combined);</span>
+        // 1. draw collision circles for geese
+<span class="nc bnc" id="L142" title="All 2 branches missed.">        for (Goose goose : game.getGeese()) {</span>
+<span class="nc" id="L143">            Circle gooseCircle = goose.getCollision();</span>
+
+<span class="nc" id="L145">            renderer.setColor(Color.BLUE);</span>
+<span class="nc" id="L146">            drawCircle(gooseCircle);</span>
+<span class="nc" id="L147">        }</span>
+
+        // 2. render student
+<span class="nc" id="L150">        Circle studentCircle = game.getStudent().getCollision();</span>
+<span class="nc" id="L151">        renderer.setColor(Color.RED);</span>
+<span class="nc" id="L152">        drawCircle(studentCircle);</span>
+
+        // 3. render event regions
+<span class="nc" id="L155">        renderer.setColor(0.0f, 1.0f, 0.5f, 1.0f);</span>
+<span class="nc bnc" id="L156" title="All 2 branches missed.">        for (HiddenEvent hiddenEvent : hiddenEventManager.getHiddenEvents()) {</span>
+<span class="nc" id="L157">            drawRect(hiddenEvent.getTriggerArea());</span>
+<span class="nc" id="L158">        }</span>
+
+<span class="nc" id="L160">        renderer.setColor(Color.BLACK);</span>
+        // 4. render map collisions
+<span class="nc bnc" id="L162" title="All 2 branches missed.">        for (Rectangle gameWall : gameWalls) {</span>
+<span class="nc" id="L163">            drawRect(gameWall);</span>
+<span class="nc" id="L164">        }</span>
+
+<span class="nc" id="L166">        renderer.end();</span>
+
+<span class="nc" id="L168">        System.out.println(&quot;DEBUG: FPS data&quot;);</span>
+<span class="nc" id="L169">        System.out.println(&quot;AVG: &quot; + 1.0f / dt_queue_avg());</span>
+<span class="nc" id="L170">        System.out.println(&quot;LOW: &quot; + 1.0f / dt_queue_max());</span>
+<span class="nc" id="L171">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>
