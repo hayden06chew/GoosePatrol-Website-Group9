@@ -71,7 +71,19 @@ footer{border-top:1px solid var(--line);margin-top:2rem;padding-top:.8rem;color:
 <tr><td>MT29</td><td><strong>Results presentation</strong><span class="req">FR_SCORE_CALC, FR_ACHIEVEMENTS</span></td><td>Complete a game and inspect the end screen.</td><td>The final score and achievement information are displayed.</td><td><span class="pass">Pass</span></td></tr>
 <tr><td>MT30</td><td><strong>Leaderboard submission</strong><span class="req">FR_LEADERBOARD</span></td><td>Submit a player name and score using the results flow; inspect the leaderboard.</td><td>The submitted name and score appear on the leaderboard.</td><td><span class="pass">Pass</span></td></tr>
 <tr><td>MT31</td><td><strong>Leaderboard persistence</strong><span class="req">FR_LEADERBOARD</span></td><td>Close the executable, launch it again, and open the leaderboard.</td><td>Previously saved scores remain available.</td><td><span class="pass">Pass</span></td></tr>
-<tr><td>MT32</td><td><strong>Leaderboard ranking and filtering</strong><span class="req">FR_LEADERBOARD</span></td><td>Inspect saved scores and change the difficulty filter.</td><td>Displayed scores are ranked correctly and filtered by difficulty.</td><td><span class="pass">Pass</span><span class="scope">The result was confirmed; individual ranking edge cases and the number of entries were not recorded.</span></td></tr>
+<tr>
+    <td>MT32</td>
+    <td>
+        <strong>Leaderboard ranking and highlighting</strong>
+        <span class="req">FR_LEADERBOARD</span>
+    </td>
+    <td>Open the leaderboard and inspect the saved scores, rank numbering and entry colours.</td>
+    <td>Scores are displayed in descending order with sequential ranks. Entries within the top five are highlighted in gold.</td>
+    <td>
+        <span class="pass">Pass</span>
+        <span class="scope">Two saved entries were verified in descending order with correct ranks and gold highlighting. The highlighting boundary beyond fifth place was not manually tested.</span>
+    </td>
+</tr>
 </tbody></table></div></section>
 <section><h2>Scope and limitations</h2><p>Tests were completed using the Windows executable and the gameplay scenarios described. These results complement the JUnit suite and JaCoCo reports but do not establish exhaustive requirements coverage. Manual rendering and gameplay compatibility on Ubuntu and macOS were not verified here. The precise power-up and hidden-event variants exercised, the specific loss condition, and leaderboard ranking edge cases were not individually recorded.</p></section>
 <footer>Goose Patrol · Group 9 · Manual software testing evidence for Assessment 2</footer>
